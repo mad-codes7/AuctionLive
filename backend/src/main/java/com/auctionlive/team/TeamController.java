@@ -24,6 +24,6 @@ public class TeamController {
  }
  @GetMapping public Object list(Principal p,@PathVariable UUID room){
  if(db.queryForObject("SELECT count(*) FROM room_member m JOIN app_user u ON u.id=m.user_id WHERE m.room_id=? AND u.email=? AND u.status='ACTIVE'",Long.class,room,p.getName())==0)throw new ResponseStatusException(HttpStatus.FORBIDDEN);
- return db.queryForList("SELECT t.id,t.name,t.purse,t.reserved,count(tp.lot_id) AS squad_size,(u.email LIKE 'iplbot+%@auctionlive.internal') AS bot FROM auction_team t JOIN app_user u ON u.id=t.owner_id LEFT JOIN team_player tp ON tp.team_id=t.id WHERE t.room_id=? GROUP BY t.id,u.email ORDER BY t.name",room);
+ return db.queryForList("SELECT t.id,t.name,t.manager_name,t.purse,t.reserved,count(tp.lot_id) AS squad_size,(u.email LIKE 'iplbot+%@auctionlive.internal') AS bot FROM auction_team t JOIN app_user u ON u.id=t.owner_id LEFT JOIN team_player tp ON tp.team_id=t.id WHERE t.room_id=? GROUP BY t.id,u.email ORDER BY t.name",room);
  }
 }

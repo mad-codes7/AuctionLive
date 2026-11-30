@@ -20,6 +20,6 @@ public class SquadController {
  }
  @GetMapping public Object squads(Principal p,@PathVariable UUID room){
  if(db.queryForObject("SELECT count(*) FROM room_member m JOIN app_user u ON u.id=m.user_id WHERE m.room_id=? AND u.email=? AND u.status='ACTIVE'",Long.class,room,p.getName())==0)throw new ResponseStatusException(HttpStatus.FORBIDDEN);
- return db.queryForList("SELECT t.name AS team,l.title AS player,ap.category,tp.price FROM team_player tp JOIN auction_team t ON t.id=tp.team_id JOIN lot l ON l.id=tp.lot_id JOIN auction_player ap ON ap.lot_id=l.id WHERE t.room_id=? ORDER BY t.name,l.title",room);
+ return db.queryForList("SELECT t.name AS team,t.manager_name,l.title AS player,ap.category,ap.nationality,tp.price FROM team_player tp JOIN auction_team t ON t.id=tp.team_id JOIN lot l ON l.id=tp.lot_id JOIN auction_player ap ON ap.lot_id=l.id WHERE t.room_id=? ORDER BY t.name,l.title",room);
  }
 }
