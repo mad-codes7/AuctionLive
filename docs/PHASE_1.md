@@ -1,0 +1,2 @@
+# Phase 1 progress
+Email verification and recovery token APIs, profile name API, indexed Redis session configuration and local Mailpit added. Existing accounts remain usable without verification until mandatory verification rollout is implemented. Frontend, profile pictures, session management, suspension and runtime verification remain pending. Mailpit is for local development only; production SMTP and public origin require configuration.

@@ -19,6 +19,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
   backend:
     build: ./backend
     environment:
@@ -26,6 +30,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-auctionlive}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       SPRING_DATA_REDIS_HOST: redis
+      SMTP_HOST: mailpit
+      AUCTIONLIVE_PUBLIC_ORIGIN: ${AUCTIONLIVE_PUBLIC_ORIGIN:-http://localhost:8080}
     depends_on:
       postgres:
         condition: service_healthy
