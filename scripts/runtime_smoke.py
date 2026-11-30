@@ -406,3 +406,23 @@ else:
 assert request("/rooms/"+rid+"/snapshot",session=a)["lots"][0]["status"] == "SOLD"
 assert request("/wallet",session=a)["reserved"] == 0
 print("Redis graceful restart, session persistence and settled auction recovery passed")
+
+# Concurrent authenticated snapshot reads across independent bidder sessions.
+import math
+from threading import Barrier
+rid = request("/rooms",{"title":"Concurrent snapshot benchmark","mode":"ENGLISH","visibility":"PUBLIC","participantLimit":10})["id"]
+for session in (a,b):
+    request("/rooms/"+rid+"/join",{"spectator":False},session)
+gate = Barrier(2,timeout=10)
+def read_batch(session):
+    gate.wait()
+    durations = []
+    for _ in range(20):
+        started = time.perf_counter()
+        snapshot = request("/rooms/"+rid+"/snapshot",session=session)
+        assert snapshot["room"]["id"] == rid
+        durations.append((time.perf_counter()-started)*1000)
+    return durations
+with ThreadPoolExecutor(max_workers=2) as pool:
+    durations = sorted(x for batch in pool.map(read_batch,(a,b)) for x in batch)
+print("Authenticated snapshot benchmark: requests=40 p95_ms=%.2f" % durations[math.ceil(len(durations)*.95)-1])
