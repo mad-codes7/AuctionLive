@@ -13,6 +13,7 @@ type Room = {
 type Lot = {
   player_category?: string | null;
   player_stats?: string | null;
+  player_category?: string | null;
   paused_remaining_ms?: number | null;
   id: string;
   title: string;
@@ -28,6 +29,7 @@ type Bid = {
   amount: number;
   bidder_id: string;
   created_at: string;
+  team?: string | null;
 };
 type Snapshot = {
   yourTeams: string[];
@@ -37,6 +39,8 @@ type Snapshot = {
     purse: number;
     reserved: number;
     squad_size: number;
+    manager_name?: string;
+    bot?: boolean;
   }[];
   results: Record<
     string,
@@ -544,7 +548,7 @@ export function Workspace({
                 players before starting the auction.
               </p>
             )}
-          {snap.role === "OWNER" && snap.room.state === "DRAFT" && (
+          {snap.role === "OWNER" && snap.room.state === "DRAFT" && snap.room.mode !== "IPL" && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -658,7 +662,7 @@ export function Workspace({
               </button>
             </form>
           )}
-          {snap.role === "OWNER" && (
+          {snap.role === "OWNER" && snap.room.mode !== "IPL" && (
             <div>
               {(snap.room.state === "LIVE"
                 ? ["pause", "cancel", "close"]
@@ -697,6 +701,10 @@ export function Workspace({
                 ))}
             </div>
           )}
+          {snap.room.mode === "IPL" ? (
+            <IplPanel key={id} request={request} room={id} owner={snap.role === "OWNER"} role={snap.role} state={snap.room.state} lots={snap.lots} teams={snap.teams} yourTeams={snap.yourTeams ?? []} bids={snap.bids ?? {}} onChange={() => reloadRoom.current()} onExit={() => { setId(""); setSnap(null); setIssued(""); setLoadError(""); setNotice(""); setOnline(null); void list(); }} />
+          ) : (
+            <>
           {activeLot ? (
             <h3 className="queue-heading">At the auction table</h3>
           ) : (
@@ -888,6 +896,9 @@ export function Workspace({
               }
               onChange={() => reloadRoom.current()}
             />
+          )}
+
+            </>
           )}
           <details>
             <summary>Room tools</summary>
