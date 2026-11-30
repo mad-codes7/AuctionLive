@@ -1,0 +1,2 @@
+# Reporting and lifecycle
+Member-only room summary, settled results, cursor-based replay for non-confidential modes, IPL team spending and CSV export. CSV text is escaped and formula-like cells prefixed. Owner can close a room after all lots finish. No live confidential bids exposed by reports. PDF export, personal wallet history, auto-bid, pause/resume/cancel, frontend and runtime verification remain pending.
