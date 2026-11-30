@@ -1,0 +1,1 @@
+IPL engine already supports team purse reservation, player settlement and squad maximum. This batch adds owner-configurable category maximums and member-visible purchased player lists. Minimum squad feasibility, category minimums and UI for category limits remain pending. Tests not executed.

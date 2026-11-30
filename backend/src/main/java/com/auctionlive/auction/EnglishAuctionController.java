@@ -50,6 +50,9 @@ public class EnglishAuctionController {
  if(Boolean.TRUE.equals(db.queryForObject("SELECT deadline<=clock_timestamp() FROM lot WHERE id=?",Boolean.class,lotId)))throw fail(HttpStatus.CONFLICT,"Bidding closed");
  if(ipl){var team=one("SELECT * FROM auction_team WHERE room_id=? AND owner_id=? FOR UPDATE",roomId,u);UUID tid=(UUID)team.get("id");
  if(db.queryForObject("SELECT count(*) FROM team_player WHERE team_id=?",Long.class,tid)>=((Number)r.get("squad_max")).intValue())throw fail(HttpStatus.CONFLICT,"Squad full");
+ var category=one("SELECT category FROM auction_player WHERE lot_id=?",lotId).get("category");
+ var limits=db.queryForList("SELECT max_players FROM squad_category_limit WHERE room_id=? AND category=?",roomId,category);
+ if(!limits.isEmpty()&&db.queryForObject("SELECT count(*) FROM team_player tp JOIN auction_player ap ON ap.lot_id=tp.lot_id WHERE tp.team_id=? AND ap.category=?",Long.class,tid,category)>=((Number)limits.getFirst().get("max_players")).intValue())throw fail(HttpStatus.CONFLICT,"Category limit reached");
  if(offer.amount()>((Number)team.get("purse")).longValue())throw fail(HttpStatus.CONFLICT,"Insufficient team purse");
  db.update("UPDATE auction_team SET reserved=CASE WHEN id=? THEN ? ELSE 0 END WHERE room_id=?",tid,offer.amount(),roomId);
  }else if(!reverse){var holds=db.queryForList("SELECT amount FROM reservation WHERE lot_id=? AND wallet_id=?",lotId,wallet);

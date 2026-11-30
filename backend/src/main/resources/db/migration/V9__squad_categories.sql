@@ -1,0 +1,1 @@
+CREATE TABLE squad_category_limit(room_id uuid NOT NULL REFERENCES auction_room(id),category varchar(60) NOT NULL,max_players integer NOT NULL CHECK(max_players BETWEEN 1 AND 100),PRIMARY KEY(room_id,category));
