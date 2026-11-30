@@ -17,20 +17,22 @@ public class EnglishAuctionController {
  private ResponseStatusException fail(HttpStatus s,String m){return new ResponseStatusException(s,m);}
  private Map<String,Object> one(String sql,Object... args){var rows=db.queryForList(sql,args);if(rows.isEmpty())throw fail(HttpStatus.NOT_FOUND,"Resource not found");return rows.getFirst();}
  private UUID user(Principal p){return (UUID)one("SELECT id FROM app_user WHERE email=? AND status='ACTIVE'",p.getName()).get("id");}
- private Map<String,Object> lockRoom(UUID room){var r=one("SELECT * FROM auction_room WHERE id=? FOR UPDATE",room);if(!Set.of("ENGLISH","SILENT","SEALED","VICKREY","MULTI_UNIT").contains(r.get("mode")))throw fail(HttpStatus.CONFLICT,"Mode not implemented");return r;}
+ private Map<String,Object> lockRoom(UUID room){var r=one("SELECT * FROM auction_room WHERE id=? FOR UPDATE",room);if(!Set.of("ENGLISH","SILENT","SEALED","VICKREY","MULTI_UNIT","DUTCH","REVERSE").contains(r.get("mode")))throw fail(HttpStatus.CONFLICT,"Mode not implemented");return r;}
  private Map<String,Object> lockLot(UUID room,UUID lot){return one("SELECT *, deadline <= clock_timestamp() AS expired FROM lot WHERE id=? AND room_id=? FOR UPDATE",lot,room);}
  private void owner(Map<String,Object> r,UUID u){if(!u.equals(r.get("owner_id")))throw fail(HttpStatus.FORBIDDEN,"Owner required");}
  private void event(UUID room,String type){long v=db.queryForObject("UPDATE auction_room SET version=version+1 WHERE id=? RETURNING version",Long.class,room);db.update("INSERT INTO outbox_event(id,room_id,room_version,event_type,payload) VALUES (?,?,?,?, '{}'::jsonb)",UUID.randomUUID(),room,v,type);}
  @PostMapping("/start") @Transactional public void start(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId){
  var r=lockRoom(roomId);owner(r,user(p));var l=lockLot(roomId,lotId);
  if(!Set.of("DRAFT","LOBBY","LIVE").contains(r.get("state"))||!"QUEUED".equals(l.get("status")))throw fail(HttpStatus.CONFLICT,"Cannot start lot");
+ if("DUTCH".equals(r.get("mode"))&&(((Number)l.get("reserve")).longValue()<1||((Number)l.get("reserve")).longValue()>((Number)l.get("base_price")).longValue()))throw fail(HttpStatus.BAD_REQUEST,"Dutch floor must be positive and no higher than base");
  if(db.queryForObject("SELECT count(*) FROM lot WHERE room_id=? AND status='LIVE'",Long.class,roomId)>0)throw fail(HttpStatus.CONFLICT,"Another lot is live");
- db.update("UPDATE lot SET status='LIVE',deadline=clock_timestamp()+duration_seconds*interval '1 second',current_price=base_price WHERE id=?",lotId);
+ db.update("UPDATE lot SET status='LIVE',deadline=clock_timestamp()+duration_seconds*interval '1 second',current_price=base_price,started_at=clock_timestamp() WHERE id=?",lotId);
  db.update("UPDATE auction_room SET state='LIVE' WHERE id=?",roomId);event(roomId,"LOT_STARTED");
  }
  @PostMapping("/bids") @Transactional public Map<String,Object> bid(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId,@Valid @RequestBody Offer offer){
  var r=lockRoom(roomId);var l=lockLot(roomId,lotId);UUID u=user(p);
  if(db.queryForObject("SELECT count(*) FROM room_member WHERE room_id=? AND user_id=? AND role='BIDDER'",Long.class,roomId,u)==0)throw fail(HttpStatus.FORBIDDEN,"Bidder membership required");
+ boolean reverse="REVERSE".equals(r.get("mode"));boolean dutch="DUTCH".equals(r.get("mode"));
  boolean ascending=Set.of("ENGLISH","SILENT").contains(r.get("mode"));
  if(ascending)db.queryForList("SELECT id FROM wallet WHERE owner_id=? OR id IN (SELECT wallet_id FROM reservation WHERE lot_id=?) ORDER BY id FOR UPDATE",u,lotId);
  var w=one("SELECT * FROM wallet WHERE owner_id=? FOR UPDATE",u);UUID wallet=(UUID)w.get("id");
@@ -40,16 +42,19 @@ public class EnglishAuctionController {
  var prior=db.queryForList("SELECT bidder_id,amount FROM bid WHERE lot_id=? ORDER BY sequence DESC LIMIT 1",lotId);
  boolean sealed=Set.of("SEALED","VICKREY","MULTI_UNIT").contains(r.get("mode"));
  long minimum=sealed||prior.isEmpty()?((Number)l.get("base_price")).longValue():Math.addExact(((Number)prior.getFirst().get("amount")).longValue(),((Number)l.get("increment")).longValue());
- if(offer.amount()<minimum)throw fail(HttpStatus.BAD_REQUEST,"Bid below minimum");
+ if(reverse){if(db.queryForObject("SELECT count(*) FROM supplier_qualification WHERE room_id=? AND user_id=?",Long.class,roomId,u)==0)throw fail(HttpStatus.FORBIDDEN,"Supplier not qualified");long max=prior.isEmpty()?((Number)l.get("base_price")).longValue():((Number)prior.getFirst().get("amount")).longValue()-((Number)l.get("increment")).longValue();if(offer.amount()>max)throw fail(HttpStatus.BAD_REQUEST,"Offer above maximum");}
+ else if(dutch){long ask=db.queryForObject("SELECT greatest(reserve,base_price-increment*floor(extract(epoch from (clock_timestamp()-started_at))/5)::bigint) FROM lot WHERE id=?",Long.class,lotId);if(offer.amount()!=ask)throw fail(HttpStatus.CONFLICT,"Price changed; refresh and accept again");}
+ else if(offer.amount()<minimum)throw fail(HttpStatus.BAD_REQUEST,"Bid below minimum");
  // Reserve every participant's latest bid until settlement; conservative interim policy.
- var holds=db.queryForList("SELECT amount FROM reservation WHERE lot_id=? AND wallet_id=?",lotId,wallet);
+ if(!reverse){var holds=db.queryForList("SELECT amount FROM reservation WHERE lot_id=? AND wallet_id=?",lotId,wallet);
  long old=holds.isEmpty()?0:((Number)holds.getFirst().get("amount")).longValue();long delta=offer.amount()-old;
  if(((Number)w.get("balance")).longValue()-((Number)w.get("reserved")).longValue()<delta)throw fail(HttpStatus.CONFLICT,"Insufficient available credits");
  db.update("UPDATE wallet SET reserved=reserved+?,version=version+1 WHERE id=?",delta,wallet);
  db.update("INSERT INTO reservation(lot_id,wallet_id,amount) VALUES (?,?,?) ON CONFLICT(lot_id,wallet_id) DO UPDATE SET amount=excluded.amount",lotId,wallet,offer.amount());
  if(ascending){var others=db.queryForList("SELECT wallet_id,amount FROM reservation WHERE lot_id=? AND wallet_id<>?",lotId,wallet);for(var h:others)db.update("UPDATE wallet SET reserved=reserved-?,version=version+1 WHERE id=?",h.get("amount"),h.get("wallet_id"));db.update("DELETE FROM reservation WHERE lot_id=? AND wallet_id<>?",lotId,wallet);}
+ }
  UUID id=UUID.randomUUID();var result=one("INSERT INTO bid(id,lot_id,bidder_id,amount,request_id) VALUES (?,?,?,?,?) RETURNING id,lot_id,amount,sequence",id,lotId,u,offer.amount(),offer.requestId());
- if(!sealed){db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);event(roomId,"BID_ACCEPTED");}return result;
+ if(!sealed){db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);event(roomId,"BID_ACCEPTED");}if(dutch){db.update("UPDATE lot SET deadline=clock_timestamp() WHERE id=?",lotId);settleExpired(roomId,lotId);}return result;
  }
  @PostMapping("/settle") @Transactional public Map<String,Object> settle(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId){
  var r=lockRoom(roomId);owner(r,user(p));return settleExpired(roomId,lotId);

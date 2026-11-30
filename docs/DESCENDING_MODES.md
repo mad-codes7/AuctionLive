@@ -1,0 +1,1 @@
+Dutch uses a server-clock price decrement every five seconds, a positive reserve floor, and atomic acceptance/settlement. Reverse accepts decreasing offers from prequalified suppliers and does not debit supplier wallets. Supplier qualification API is owner-only in draft; UI pending. Dutch floor stays available until deadline. Runtime tests pending; IPL not integrated.
