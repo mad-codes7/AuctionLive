@@ -11,7 +11,11 @@ public class RoomSocket extends TextWebSocketHandler {
  private record Subscription(WebSocketSession session,UUID room,String email){}
  private final Map<String,Subscription> clients=new ConcurrentHashMap<>();
  private final JdbcTemplate db;
- public RoomSocket(JdbcTemplate db){this.db=db;}
+ private final org.springframework.data.redis.core.StringRedisTemplate redis;
+ public RoomSocket(JdbcTemplate db,org.springframework.data.redis.core.StringRedisTemplate redis){this.db=db;this.redis=redis;}
+ private String presence(Subscription c){return "auctionlive:presence:"+c.room();}
+ private void touch(Subscription c){redis.opsForZSet().add(presence(c),c.email(),System.currentTimeMillis()+20000);redis.expire(presence(c),java.time.Duration.ofMinutes(1));}
+ @org.springframework.scheduling.annotation.Scheduled(fixedDelay=5000) public void heartbeat(){for(var entry:clients.entrySet()){var c=entry.getValue();try{if(!allowed(c.room(),c.email())){c.session().close(CloseStatus.POLICY_VIOLATION);clients.remove(entry.getKey());}else touch(c);}catch(Exception e){clients.remove(entry.getKey());try{c.session().close();}catch(Exception ignored){}}}}
  private boolean allowed(UUID room,String email){return db.queryForObject("SELECT count(*) FROM room_member m JOIN app_user u ON u.id=m.user_id WHERE m.room_id=? AND u.email=? AND u.status='ACTIVE'",Long.class,room,email)>0;}
  @Override public void afterConnectionEstablished(WebSocketSession session)throws Exception{
  try{
@@ -19,7 +23,7 @@ public class RoomSocket extends TextWebSocketHandler {
  String query=session.getUri().getRawQuery();if(query==null||!query.startsWith("room="))throw new IllegalArgumentException();
  UUID room=UUID.fromString(query.substring(5));String email=session.getPrincipal().getName();
  if(!allowed(room,email))throw new IllegalArgumentException();
- clients.put(session.getId(),new Subscription(new ConcurrentWebSocketSessionDecorator(session,5000,65536),room,email));
+ var sub=new Subscription(new ConcurrentWebSocketSessionDecorator(session,5000,65536),room,email);touch(sub);clients.put(session.getId(),sub);
  }catch(RuntimeException e){session.close(CloseStatus.POLICY_VIOLATION);}
  }
  @Override public void afterConnectionClosed(WebSocketSession session,CloseStatus status){clients.remove(session.getId());}
