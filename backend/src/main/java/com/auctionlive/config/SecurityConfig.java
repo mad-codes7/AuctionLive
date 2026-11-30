@@ -13,7 +13,7 @@ public class SecurityConfig {
  @Bean SecurityFilterChain security(HttpSecurity http,HttpSessionSecurityContextRepository contexts) throws Exception {
  return http.securityContext(c->c.securityContextRepository(contexts))
  .csrf(c->c.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
- .authorizeHttpRequests(a->a.requestMatchers("/actuator/health","/api/v1/auth/csrf","/api/v1/auth/register","/api/v1/auth/login").permitAll().requestMatchers("/api/v1/me","/api/v1/wallet","/api/v1/auth/logout","/api/v1/rooms","/api/v1/rooms/**").authenticated().anyRequest().denyAll())
+ .authorizeHttpRequests(a->a.requestMatchers("/actuator/health","/api/v1/auth/csrf","/api/v1/auth/register","/api/v1/auth/login").permitAll().requestMatchers("/api/v1/me","/api/v1/wallet","/api/v1/auth/logout","/api/v1/rooms","/api/v1/rooms/**","/ws").authenticated().anyRequest().denyAll())
  .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->res.sendError(401)))
  .logout(l->l.logoutUrl("/api/v1/auth/logout").logoutSuccessHandler((req,res,auth)->res.setStatus(204))).build();
  }
