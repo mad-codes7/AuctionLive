@@ -280,3 +280,34 @@ def without_csrf():
         pass
 rejected(without_csrf)
 print("CSRF enforcement passed")
+
+# Auto-bid must respond to a competing manual bid without exceeding its cap.
+rid,lot,path = scenario("ENGLISH")
+before = request("/wallet",session=b)["balance"]
+bid_at(path,100,a)
+request(path+"/auto-bid",{"maxAmount":120},b)
+for _ in range(20):
+    if request("/wallet",session=b)["reserved"] == 110: break
+    time.sleep(.25)
+assert request("/wallet",session=b)["reserved"] == 110
+bid_at(path,120,a)
+settled(rid,lot)
+assert request("/wallet",session=b)["balance"] == before
+assert request("/wallet",session=b)["reserved"] == 0
+print("Automatic counterbid and maximum cap passed")
+
+# Pausing blocks bids; resuming restores the countdown; cancellation releases holds.
+rid,lot,path = scenario("ENGLISH")
+before = request("/wallet",session=b)["balance"]
+bid_at(path,100,b)
+request("/rooms/"+rid+"/lifecycle/pause",{})
+rejected(lambda: bid_at(path,110,a),(409,))
+time.sleep(1)
+assert request("/rooms/"+rid+"/snapshot")["room"]["state"] == "PAUSED"
+request("/rooms/"+rid+"/lifecycle/resume",{})
+assert request("/rooms/"+rid+"/snapshot")["room"]["state"] == "LIVE"
+request("/rooms/"+rid+"/lifecycle/cancel",{})
+wallet = request("/wallet",session=b)
+assert wallet["balance"] == before and wallet["reserved"] == 0
+assert request("/rooms/"+rid+"/snapshot")["room"]["state"] == "CANCELLED"
+print("Pause, resume and cancellation reservation release passed")
