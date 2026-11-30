@@ -177,3 +177,41 @@ settled(rid,lot,"UNSOLD")
 wallet = request("/wallet",session=a)
 assert wallet["balance"] == before and wallet["reserved"] == 0
 print("Unmet reserve releases credits")
+
+# Reverse and IPL require owner setup before opening the lot.
+def prepared(mode, reserve):
+    rid = request("/rooms",{"title":"CI "+mode,"mode":mode,"visibility":"PUBLIC","participantLimit":10})["id"]
+    lot = request("/rooms/"+rid+"/lots",{"title":"Prepared lot","description":"","basePrice":100,"reserve":reserve,"increment":10,"quantity":1,"durationSeconds":10})["id"]
+    for session in (a,b):
+        request("/rooms/"+rid+"/join",{"spectator":False},session)
+    members = {m["email"]:m["user_id"] for m in request("/rooms/"+rid+"/suppliers")}
+    return rid,lot,"/rooms/"+rid+"/lots/"+lot,[members[request("/me",session=x)["email"]] for x in (a,b)]
+
+rid,lot,path,users = prepared("REVERSE",100)
+request("/rooms/"+rid+"/suppliers/"+users[0],{})
+request("/rooms/"+rid+"/suppliers/"+users[1],{})
+balances = [request("/wallet",session=x)["balance"] for x in (a,b)]
+request(path+"/start",{})
+bid_at(path,100,a)
+bid_at(path,90,b)
+settled(rid,lot)
+for session,balance in zip((a,b),balances):
+    wallet = request("/wallet",session=session)
+    assert wallet["balance"] == balance and wallet["reserved"] == 0
+print("Reverse auction leaves supplier wallets unchanged")
+
+rid,lot,path,users = prepared("IPL",100)
+for name,uid in zip(("Alpha","Beta"),users):
+    request("/rooms/"+rid+"/teams",{"ownerId":uid,"name":name,"purse":1000})
+request("/rooms/"+rid+"/players",{"lotId":lot,"category":"BATTER"})
+request(path+"/start",{})
+bid_at(path,100,a)
+bid_at(path,110,b)
+settled(rid,lot)
+teams = {t["name"]:t for t in request("/rooms/"+rid+"/teams")}
+assert teams["Alpha"]["purse"] == 1000 and teams["Beta"]["purse"] == 890
+assert teams["Beta"]["squad_size"] == 1
+assert all(t["reserved"] == 0 for t in teams.values())
+for session,balance in zip((a,b),balances):
+    assert request("/wallet",session=session)["balance"] == balance
+print("IPL team purse and player allocation passed")
