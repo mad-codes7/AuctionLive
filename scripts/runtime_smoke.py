@@ -248,3 +248,35 @@ settled(r2,l2,"UNSOLD")
 wallet = request("/wallet",session=a)
 assert wallet["balance"] == balance-amount and wallet["reserved"] == 0
 print("Cross-room overspending protection passed")
+
+# Access control: private invitations, owner-only mutations and spectator bids.
+def rejected(call, codes=(403,)):
+    try:
+        call()
+    except urllib.error.HTTPError as e:
+        assert e.code in codes, (e.code,codes)
+        return
+    raise AssertionError("Unauthorized request succeeded")
+
+private = request("/rooms",{"title":"CI access control","mode":"ENGLISH","visibility":"PRIVATE","participantLimit":10})
+rid = private["id"]
+lot = request("/rooms/"+rid+"/lots",{"title":"Access test","description":"","basePrice":100,"reserve":100,"increment":10,"quantity":1,"durationSeconds":10})["id"]
+path = "/rooms/"+rid+"/lots/"+lot
+rejected(lambda: request("/rooms/"+rid+"/snapshot",session=a))
+rejected(lambda: request("/rooms/"+rid+"/join",{"inviteCode":"wrong","spectator":False},a))
+request("/rooms/"+rid+"/join",{"inviteCode":private["inviteCode"],"spectator":True},a)
+request("/rooms/"+rid+"/join",{"inviteCode":private["inviteCode"],"spectator":False},b)
+rejected(lambda: request(path+"/start",{},b))
+request(path+"/start",{})
+rejected(lambda: bid_at(path,100,a))
+rejected(lambda: request(path+"/auto-bid",{"maxAmount":300},a))
+bid_at(path,100,b)
+settled(rid,lot)
+print("Private invitations, owner authorization and spectator restrictions passed")
+
+# CSRF cannot be bypassed by an authenticated cookie.
+def without_csrf():
+    with b.open(urllib.request.Request(base+"/rooms",data=json.dumps({"title":"No CSRF","mode":"ENGLISH","visibility":"PUBLIC","participantLimit":10}).encode(),headers={"Content-Type":"application/json"}),timeout=15):
+        pass
+rejected(without_csrf)
+print("CSRF enforcement passed")
