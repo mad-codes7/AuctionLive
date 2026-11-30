@@ -20,7 +20,7 @@ import org.springframework.http.HttpStatus;
 public class RecoveryController {
  private final JdbcTemplate db;private final JavaMailSender mail;private final PasswordEncoder encoder;private final AuthRateLimiter limiter;private final FindByIndexNameSessionRepository<? extends Session> sessions;private final String origin;
  public RecoveryController(JdbcTemplate db,JavaMailSender mail,PasswordEncoder encoder,AuthRateLimiter limiter,FindByIndexNameSessionRepository<? extends Session> sessions,@Value("${auctionlive.public-origin:http://localhost:8080}") String origin){this.db=db;this.mail=mail;this.encoder=encoder;this.limiter=limiter;this.sessions=sessions;this.origin=origin;}
- record Email(@NotBlank @Email @Size(max=254) String email){}
+ record Email(@NotBlank @jakarta.validation.constraints.Email @Size(max=254) String email){}
  record Token(@NotBlank @Size(max=100) String token){}
  record Reset(@NotBlank @Size(max=100) String token,@NotBlank @Size(min=10,max=72) String password){}
  record Profile(@NotBlank @Size(max=80) String displayName){}
