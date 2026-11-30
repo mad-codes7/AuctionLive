@@ -27,10 +27,11 @@ public class RoomController {
  private void owner(Map<String,Object> r,UUID u){if(!u.equals(r.get("owner_id")))throw error(HttpStatus.FORBIDDEN,"Owner required");}
  private void draft(Map<String,Object> r){if(!"DRAFT".equals(r.get("state")))throw error(HttpStatus.CONFLICT,"Draft required");}
  @GetMapping public List<Map<String,Object>> list(Principal p,@RequestParam(defaultValue="") @Size(max=160) String search){
- return db.queryForList("SELECT r.id,r.title,r.mode,r.visibility,r.state,r.participant_limit,r.created_at,r.category,r.scheduled_at FROM auction_room r WHERE (r.visibility='PUBLIC' OR EXISTS(SELECT 1 FROM room_member m WHERE m.room_id=r.id AND m.user_id=?)) AND (lower(r.title) LIKE ('%' || lower(?) || '%')) ORDER BY r.created_at DESC LIMIT 100",user(p),search.isEmpty()?"":search);
+ return db.queryForList("SELECT r.id,r.title,r.mode,r.visibility,r.state,r.participant_limit,r.created_at,r.category,r.scheduled_at FROM auction_room r WHERE r.mode='IPL' AND (r.visibility='PUBLIC' OR EXISTS(SELECT 1 FROM room_member m WHERE m.room_id=r.id AND m.user_id=?)) AND (lower(r.title) LIKE ('%' || lower(?) || '%')) ORDER BY r.created_at DESC LIMIT 100",user(p),search.isEmpty()?"":search);
  }
  @PostMapping @ResponseStatus(HttpStatus.CREATED) @Transactional public Map<String,Object> create(Principal p,@Valid @RequestBody CreateRoom input){
  UUID u=user(p),id=UUID.randomUUID();
+ if(input.mode()!=Mode.IPL)throw error(HttpStatus.BAD_REQUEST,"AuctionLive supports IPL auctions only");
  if(db.queryForObject("SELECT count(*) FROM user_role WHERE user_id=? AND role=\'AUCTIONEER\'",Long.class,u)==0)throw error(HttpStatus.FORBIDDEN,"Auctioneer required");String code=null;
  if(input.visibility()==Visibility.PRIVATE){byte[] bytes=new byte[24];new SecureRandom().nextBytes(bytes);code=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);}
  db.update("INSERT INTO auction_room(id,owner_id,title,mode,visibility,invite_hash,participant_limit) VALUES (?,?,?,?,?,?,?)",id,u,input.title().trim(),input.mode().name(),input.visibility().name(),code==null?null:hash(code),input.participantLimit());

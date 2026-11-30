@@ -32,8 +32,9 @@ public class EnglishAuctionController {
  }
  @PostMapping("/bids") @Transactional public Map<String,Object> bid(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId,@Valid @RequestBody Offer offer){
  var r=lockRoom(roomId);var l=lockLot(roomId,lotId);UUID u=user(p);
- if(db.queryForObject("SELECT count(*) FROM room_member WHERE room_id=? AND user_id=? AND role='BIDDER'",Long.class,roomId,u)==0)throw fail(HttpStatus.FORBIDDEN,"Bidder membership required");
- boolean ipl="IPL".equals(r.get("mode"));boolean reverse="REVERSE".equals(r.get("mode"));boolean dutch="DUTCH".equals(r.get("mode"));
+ boolean ipl="IPL".equals(r.get("mode"));
+ if(db.queryForObject("SELECT count(*) FROM room_member m JOIN auction_room ar ON ar.id=m.room_id WHERE m.room_id=? AND m.user_id=? AND (m.role='BIDDER' OR (m.role='OWNER' AND ar.mode='IPL'))",Long.class,roomId,u)==0)throw fail(HttpStatus.FORBIDDEN,"Bidder membership required");
+ boolean reverse="REVERSE".equals(r.get("mode"));boolean dutch="DUTCH".equals(r.get("mode"));
  boolean ascending=Set.of("ENGLISH","SILENT").contains(r.get("mode"));
  if(ascending)db.queryForList("SELECT id FROM wallet WHERE owner_id=? OR id IN (SELECT wallet_id FROM reservation WHERE lot_id=?) ORDER BY id FOR UPDATE",u,lotId);
  var w=one("SELECT * FROM wallet WHERE owner_id=? FOR UPDATE",u);UUID wallet=(UUID)w.get("id");
