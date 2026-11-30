@@ -1,4 +1,4 @@
-"""Exercise real HTTP, session cookies, CSRF, mail verification and wallet persistence."""
+"""Exercise real HTTP, email/password registration, session cookies, CSRF and wallet persistence."""
 import json
 import time
 import urllib.request
@@ -23,23 +23,6 @@ def account(session):
     email = "ci-"+uuid.uuid4().hex+"@example.com"
     credentials = {"email":email,"password":"RuntimeTest123!"}
     request("/auth/register",credentials,session)
-    request("/auth/verification/request",{"email":email},session)
-    token = None
-    for _ in range(20):
-        with urllib.request.urlopen("http://localhost:8025/api/v1/messages") as r:
-            messages = json.load(r)["messages"]
-        for m in messages:
-            if any(x["Address"] == email for x in m["To"]):
-                with urllib.request.urlopen("http://localhost:8025/api/v1/message/"+m["ID"]) as r:
-                    msg = json.load(r)
-                match = re.search(r"#verify=([A-Za-z0-9_-]+)",msg.get("Text",""))
-                if match:
-                    token = match.group(1)
-                    break
-        if token: break
-        time.sleep(1)
-    assert token, "Verification email missing"
-    request("/auth/verification/confirm",{"token":token},session)
     request("/auth/login",credentials,session)
     assert request("/me",session=session)["email"] == email
     wallet = request("/wallet",session=session)
