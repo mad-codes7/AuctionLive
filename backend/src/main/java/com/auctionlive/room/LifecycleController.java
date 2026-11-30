@@ -16,6 +16,7 @@ public class LifecycleController {
  if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN);
  if(!Set.of("DRAFT","LOBBY","LIVE").contains(rows.getFirst().get("state")))throw new ResponseStatusException(HttpStatus.CONFLICT);
  if(db.queryForObject("SELECT count(*) FROM lot WHERE room_id=? AND status IN ('LIVE','QUEUED')",Long.class,room)>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Finish all lots first");
+ if(db.queryForObject("SELECT count(*) FROM auction_team t JOIN auction_room r ON r.id=t.room_id WHERE t.room_id=? AND r.mode=\'IPL\' AND (SELECT count(*) FROM team_player WHERE team_id=t.id)<r.squad_min",Long.class,room)>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Minimum squad size not reached; re-auction unsold players or cancel");
  long version=db.queryForObject("UPDATE auction_room SET state='CLOSED',version=version+1 WHERE id=? RETURNING version",Long.class,room);
  db.update("INSERT INTO outbox_event(id,room_id,room_version,event_type,payload) VALUES (?,?,?,'ROOM_CLOSED','{}'::jsonb)",UUID.randomUUID(),room,version);
  }
