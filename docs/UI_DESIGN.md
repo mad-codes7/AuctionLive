@@ -1,0 +1,2 @@
+# UI design
+Apple Minimal account and discovery surfaces; Obsidian live room scoped tokens; persistent global theme selection, workspace tabs, local room search, responsive grid, visible focus and reduced-motion support. The live room remains mounted while account activity is viewed. No external font dependency; system font fallback. Visual/browser verification, dedicated routing, spectator presentation and advanced IPL forms remain pending.
