@@ -772,7 +772,7 @@ export function Workspace({
                   l.status === "LIVE" && (
                     <p>Ask the host to assign your franchise before bidding.</p>
                   )}
-                {snap.role === "BIDDER" &&
+                {(snap.role === "BIDDER" || (snap.role === "OWNER" && !!snap.yourTeams?.length)) &&
                   snap.room.state === "LIVE" &&
                   l.status === "LIVE" &&
                   (snap.room.mode !== "IPL" || !!snap.yourTeams?.length) && (
