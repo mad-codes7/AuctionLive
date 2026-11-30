@@ -1,10 +1,18 @@
-import React, {useEffect,useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './styles.css';
+type Wallet={balance:number;reserved:number;available:number};
+async function request(path:string,body?:unknown){
+ const options:RequestInit={credentials:'same-origin'};
+ if(body!==undefined){const csrf=await fetch('/api/v1/auth/csrf',{credentials:'same-origin'});if(!csrf.ok)throw Error('Security token unavailable');const t=await csrf.json();options.method='POST';options.headers={'Content-Type':'application/json',[t.headerName]:t.token};options.body=JSON.stringify(body);}
+ const r=await fetch('/api/v1'+path,options);if(!r.ok)throw Error('Request failed ('+r.status+')');return r.status===204||r.status===201?null:r.json();
+}
 function App(){
- const [status,setStatus]=useState('Checking');
- const [dark,setDark]=useState(false);
- useEffect(()=>{const controller=new AbortController();fetch('/actuator/health',{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();setStatus(data.status==='UP'?'Online':'Unavailable');}).catch(()=>{if(!controller.signal.aborted)setStatus('Unavailable');});return()=>controller.abort();},[]);
- return <main data-theme={dark?'obsidian':'minimal'}><header><strong>AuctionLive.</strong><button onClick={()=>setDark(v=>!v)}>Switch theme</button></header><section><p>REAL-TIME AUCTIONS / DEVELOPMENT</p><h1>Every bid counts.</h1><p>Application foundation. Auction workflows are not implemented yet.</p><article role="status">Backend: {status}</article></section></main>;
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[user,setUser]=useState(''),[wallet,setWallet]=useState<Wallet|null>(null),[mode,setMode]=useState('login'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[dark,setDark]=useState(false);
+ async function refresh(){const me=await request('/me');setUser(me.email);setWallet(await request('/wallet'));}
+ useEffect(()=>{refresh().catch(()=>{});},[]);
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{if(mode==='register')await request('/auth/register',{email,password});await request('/auth/login',{email,password});await refresh();setPassword('');}catch(e){setError(e instanceof Error?e.message:'Request failed');}finally{setBusy(false);}}
+ async function logout(){try{await request('/auth/logout',{});setUser('');setWallet(null);setError('');}catch{setError('Logout failed. Try again.');}}
+ return <main data-theme={dark?'obsidian':'minimal'}><header><strong>AuctionLive.</strong><nav><button onClick={()=>setDark(v=>!v)}>Switch theme</button>{user&&<button onClick={logout}>Sign out</button>}</nav></header><section><p>REAL-TIME AUCTIONS</p><h1>{user?'Your workspace.':'Every bid counts.'}</h1>{user?<><p>{user}</p><article><h2>Virtual wallet</h2>{wallet?<><h2>{wallet.available.toLocaleString()} CR available</h2><p>Balance: {wallet.balance} · Reserved: {wallet.reserved}</p></>:<p>Wallet unavailable</p>}</article><p>Auction discovery is under development.</p></>:<form onSubmit={submit}><h2>{mode==='login'?'Sign in':'Create account'}</h2><label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email"/></label><label>Password<input type="password" required minLength={10} maxLength={72} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='login'?'current-password':'new-password'}/></label><button disabled={busy} type="submit">{busy?'Please wait…':mode==='login'?'Sign in':'Register'}</button><button type="button" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}}>{mode==='login'?'Create account':'Back to sign in'}</button></form>}{error&&<p role="alert">{error}</p>}</section></main>;
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

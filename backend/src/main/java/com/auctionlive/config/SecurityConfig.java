@@ -1,11 +1,20 @@
 package com.auctionlive.config;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 @Configuration
 public class SecurityConfig {
-    @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(a -> a.requestMatchers("/actuator/health").permitAll().anyRequest().denyAll()).build();
-    }
+ @Bean PasswordEncoder passwordEncoder(){return new BCryptPasswordEncoder(12);}
+ @Bean HttpSessionSecurityContextRepository contextRepository(){return new HttpSessionSecurityContextRepository();}
+ @Bean SecurityFilterChain security(HttpSecurity http,HttpSessionSecurityContextRepository contexts) throws Exception {
+ return http.securityContext(c->c.securityContextRepository(contexts))
+ .csrf(c->c.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
+ .authorizeHttpRequests(a->a.requestMatchers("/actuator/health","/api/v1/auth/csrf","/api/v1/auth/register","/api/v1/auth/login").permitAll().requestMatchers("/api/v1/me","/api/v1/wallet","/api/v1/auth/logout").authenticated().anyRequest().denyAll())
+ .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->res.sendError(401)))
+ .logout(l->l.logoutUrl("/api/v1/auth/logout").logoutSuccessHandler((req,res,auth)->res.setStatus(204))).build();
+ }
 }
