@@ -28,5 +28,18 @@ public class ReportsController {
  for(var r:rows(room)){out.append(String.join(",",List.of(cell(r.get("id")),cell(r.get("title")),cell(r.get("status")),cell(r.get("amount")),cell(r.get("settled_at"))))).append("\r\n");}
  return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=auction-results.csv").contentType(new MediaType("text","csv",StandardCharsets.UTF_8)).body(out.toString().getBytes(StandardCharsets.UTF_8));
  }
+ @GetMapping(value="/results.pdf",produces="application/pdf") public ResponseEntity<byte[]> pdf(Principal p,@PathVariable UUID room) throws java.io.IOException {
+ member(p,room);
+ try(var document=new org.apache.pdfbox.pdmodel.PDDocument();var bytes=new java.io.ByteArrayOutputStream()){
+ var font=new org.apache.pdfbox.pdmodel.font.PDType1Font(org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA);
+ var lines=new ArrayList<String>();lines.add("AuctionLive | Settled auction results");lines.add("Room: "+room);lines.add("Virtual credits only");lines.add("");
+ for(var r:rows(room)){String title=Objects.toString(r.get("title"),"").replaceAll("[^\\x20-\\x7E]","?");lines.add(title.substring(0,Math.min(85,title.length())));lines.add("  "+r.get("status")+" | Credits: "+Objects.toString(r.get("amount"),"0")+" | "+r.get("id"));}
+ for(int offset=0;offset<lines.size();offset+=44){
+ var page=new org.apache.pdfbox.pdmodel.PDPage(org.apache.pdfbox.pdmodel.common.PDRectangle.A4);document.addPage(page);
+ try(var content=new org.apache.pdfbox.pdmodel.PDPageContentStream(document,page)){content.beginText();content.setFont(font,10);content.setLeading(16);content.newLineAtOffset(40,790);for(String line:lines.subList(offset,Math.min(offset+44,lines.size()))){content.showText(line);content.newLine();}content.endText();}
+ }
+ document.save(bytes);return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=auction-results.pdf").contentType(MediaType.APPLICATION_PDF).body(bytes.toByteArray());
+ }
+ }
  @GetMapping("/teams") public Object teams(Principal p,@PathVariable UUID room){member(p,room);return db.queryForList("SELECT t.name,t.purse,count(tp.lot_id) AS players,coalesce(sum(tp.price),0) AS spent FROM auction_team t LEFT JOIN team_player tp ON tp.team_id=t.id WHERE t.room_id=? GROUP BY t.id ORDER BY t.name",room);}
 }

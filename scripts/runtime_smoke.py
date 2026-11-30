@@ -360,3 +360,10 @@ for endpoint in ("/admin/overview","/admin/users","/admin/audit"):
     rejected(lambda: request(endpoint,session=a))
 rejected(lambda: request("/admin/users/"+str(uuid.uuid4())+"/credits",{"requestId":str(uuid.uuid4()),"amount":100,"reason":"Unauthorized test"},a))
 print("Administrative authorization passed")
+
+# PDF export uses the same member-only settled results.
+with a.open(base+reports+"/results.pdf",timeout=15) as response:
+    assert response.headers.get_content_type() == "application/pdf"
+    pdf = response.read()
+    assert pdf.startswith(b"%PDF-") and b"%%EOF" in pdf[-100:]
+print("PDF report export passed")
