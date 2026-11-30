@@ -1,0 +1,2 @@
+# Engagement APIs
+Draft owner anti-sniping settings are disabled by default, bounded to 20 extensions of up to 120 seconds each. English, Silent and IPL bids can extend the deadline. Outbid and winner notifications persist transactionally. Room chat supports owner announcements, membership checks and 20 messages per minute per account. Room watchlist and personal notification read APIs added. UI, push notification delivery, auto-bidding, chat live invalidation and tests remain pending.

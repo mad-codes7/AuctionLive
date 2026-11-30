@@ -63,7 +63,10 @@ public class EnglishAuctionController {
  if(ascending){var others=db.queryForList("SELECT wallet_id,amount FROM reservation WHERE lot_id=? AND wallet_id<>?",lotId,wallet);for(var h:others)db.update("UPDATE wallet SET reserved=reserved-?,version=version+1 WHERE id=?",h.get("amount"),h.get("wallet_id"));db.update("DELETE FROM reservation WHERE lot_id=? AND wallet_id<>?",lotId,wallet);}
  }
  UUID id=UUID.randomUUID();var result=one("INSERT INTO bid(id,lot_id,bidder_id,amount,request_id) VALUES (?,?,?,?,?) RETURNING id,lot_id,amount,sequence",id,lotId,u,offer.amount(),offer.requestId());
- if(!sealed){db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);event(roomId,"BID_ACCEPTED");}if(dutch){db.update("UPDATE lot SET deadline=clock_timestamp() WHERE id=?",lotId);settleExpired(roomId,lotId);}return result;
+ if(!sealed){db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);
+ if(ascending||ipl){db.update("UPDATE lot SET deadline=deadline+?*interval '1 second',extensions_used=extensions_used+1 WHERE id=? AND extensions_used<? AND deadline-clock_timestamp()<=?*interval '1 second'",r.get("extension_seconds"),lotId,r.get("extension_limit"),r.get("sniping_window"));
+ if(!prior.isEmpty()&&!u.equals(prior.getFirst().get("bidder_id")))db.update("INSERT INTO auction_notification(id,user_id,room_id,lot_id,kind) VALUES (?,?,?,?,?)",UUID.randomUUID(),prior.getFirst().get("bidder_id"),roomId,lotId,"OUTBID");}
+ event(roomId,"BID_ACCEPTED");}if(dutch){db.update("UPDATE lot SET deadline=clock_timestamp() WHERE id=?",lotId);settleExpired(roomId,lotId);}return result;
  }
  @PostMapping("/settle") @Transactional public Map<String,Object> settle(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId){
  var r=lockRoom(roomId);owner(r,user(p));return settleExpired(roomId,lotId);
@@ -83,7 +86,7 @@ public class EnglishAuctionController {
  db.update("DELETE FROM reservation WHERE lot_id=?",lotId);
  if("IPL".equals(r.get("mode"))){for(var win:winners){var team=one("SELECT id FROM auction_team WHERE room_id=? AND owner_id=? FOR UPDATE",roomId,win.bidder());db.update("UPDATE auction_team SET purse=purse-?,reserved=0 WHERE id=?",win.price(),team.get("id"));db.update("INSERT INTO team_player(team_id,lot_id,price) VALUES (?,?,?)",team.get("id"),lotId,win.price());}db.update("UPDATE auction_team SET reserved=0 WHERE room_id=?",roomId);}
  db.update("INSERT INTO settlement(lot_id,winner_id,amount) VALUES (?,?,?)",lotId,winner,price);
- for(var w:winners)db.update("INSERT INTO settlement_winner(lot_id,user_id,price) VALUES (?,?,?)",lotId,w.bidder(),w.price());
+ for(var w:winners){db.update("INSERT INTO settlement_winner(lot_id,user_id,price) VALUES (?,?,?)",lotId,w.bidder(),w.price());db.update("INSERT INTO auction_notification(id,user_id,room_id,lot_id,kind) VALUES (?,?,?,?,?)",UUID.randomUUID(),w.bidder(),roomId,lotId,"WINNER");}
  db.update("UPDATE lot SET status=? WHERE id=?",winners.isEmpty()?"UNSOLD":"SOLD",lotId);event(roomId,"LOT_SETTLED");
  return one("SELECT * FROM settlement WHERE lot_id=?",lotId);
  }
