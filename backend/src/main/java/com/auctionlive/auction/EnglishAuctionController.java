@@ -48,7 +48,10 @@ public class EnglishAuctionController {
  db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);event(roomId,"BID_ACCEPTED");return result;
  }
  @PostMapping("/settle") @Transactional public Map<String,Object> settle(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId){
- var r=lockRoom(roomId);owner(r,user(p));var l=lockLot(roomId,lotId);
+ var r=lockRoom(roomId);owner(r,user(p));return settleExpired(roomId,lotId);
+ }
+ @Transactional public Map<String,Object> settleExpired(UUID roomId,UUID lotId){
+ lockRoom(roomId);var l=lockLot(roomId,lotId);
  var previous=db.queryForList("SELECT * FROM settlement WHERE lot_id=?",lotId);if(!previous.isEmpty())return previous.getFirst();
  if(!"LIVE".equals(l.get("status"))||!Boolean.TRUE.equals(l.get("expired")))throw fail(HttpStatus.CONFLICT,"Deadline not reached");
  var bids=db.queryForList("SELECT bidder_id,amount FROM bid WHERE lot_id=? ORDER BY amount DESC,sequence ASC LIMIT 1",lotId);
