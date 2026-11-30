@@ -311,3 +311,36 @@ wallet = request("/wallet",session=b)
 assert wallet["balance"] == before and wallet["reserved"] == 0
 assert request("/rooms/"+rid+"/snapshot")["room"]["state"] == "CANCELLED"
 print("Pause, resume and cancellation reservation release passed")
+
+# Engagement and reports through authenticated HTTP.
+rid = request("/rooms",{"title":"CI engagement","mode":"ENGLISH","visibility":"PUBLIC","participantLimit":10})["id"]
+lot = request("/rooms/"+rid+"/lots",{"title":"Report lot","description":"","basePrice":100,"reserve":100,"increment":10,"quantity":1,"durationSeconds":10})["id"]
+for session in (a,b):
+    request("/rooms/"+rid+"/join",{"spectator":False},session)
+request("/rooms/"+rid+"/anti-sniping",{"window":20,"extension":3,"limit":1})
+request("/rooms/"+rid+"/chat",{"body":"Auction begins","announcement":True})
+request("/rooms/"+rid+"/chat",{"body":"Ready","announcement":False},a)
+rejected(lambda: request("/rooms/"+rid+"/chat",{"body":"Fake announcement","announcement":True},a))
+chat = request("/rooms/"+rid+"/chat",session=b)
+assert [m["body"] for m in chat] == ["Auction begins","Ready"]
+request("/rooms/"+rid+"/watch",{},a)
+assert any(r["id"] == rid for r in request("/rooms/watchlist",session=a))
+path = "/rooms/"+rid+"/lots/"+lot
+request(path+"/start",{})
+deadline = request("/rooms/"+rid+"/snapshot")["lots"][0]["deadline"]
+bid_at(path,100,a)
+extended = request("/rooms/"+rid+"/snapshot")["lots"][0]["deadline"]
+assert extended != deadline
+bid_at(path,110,b)
+assert request("/rooms/"+rid+"/snapshot")["lots"][0]["deadline"] == extended
+settled(rid,lot)
+reports = "/rooms/"+rid+"/reports"
+summary = request(reports+"/summary")
+assert summary["sold"] == 1 and summary["total_credits"] == 110
+assert request(reports+"/results")[0]["amount"] == 110
+assert [r["amount"] for r in request(reports+"/replay")] == [100,110]
+with a.open(base+reports+"/results.csv",timeout=15) as response:
+    import csv, io
+    rows = list(csv.DictReader(io.StringIO(response.read().decode())))
+    assert rows[0]["title"] == "Report lot" and rows[0]["credits"] == "110"
+print("Anti-sniping cap, chat, watchlist, analytics, replay and CSV passed")
