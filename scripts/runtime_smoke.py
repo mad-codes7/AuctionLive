@@ -134,3 +134,46 @@ try:
 finally:
     ws.close()
 print("STOMP room delivery passed")
+
+# Additional real settlement scenarios; reuse independent verified accounts.
+def scenario(mode, quantity=1, reserve=100):
+    room = request("/rooms",{"title":"CI "+mode,"mode":mode,"visibility":"PUBLIC","participantLimit":10})
+    rid = room["id"]
+    lot = request("/rooms/"+rid+"/lots",{"title":"Mode test","description":"","basePrice":100,"reserve":reserve,"increment":10,"quantity":quantity,"durationSeconds":10})["id"]
+    for session in (a,b):
+        request("/rooms/"+rid+"/join",{"spectator":False},session)
+    path = "/rooms/"+rid+"/lots/"+lot
+    request(path+"/start",{})
+    return rid,lot,path
+
+def bid_at(path, amount, session):
+    return request(path+"/bids",{"requestId":str(uuid.uuid4()),"amount":amount},session)
+
+def settled(rid, lot, expected="SOLD"):
+    for _ in range(25):
+        snap = request("/rooms/"+rid+"/snapshot")
+        status = next(x["status"] for x in snap["lots"] if x["id"]==lot)
+        if status in ("SOLD","UNSOLD"): break
+        time.sleep(1)
+    assert status == expected, (rid,status,expected)
+
+for mode,quantity,charges in [("SEALED",1,(300,0)),("SILENT",1,(0,310)),("MULTI_UNIT",2,(300,310))]:
+    balances = [request("/wallet",session=x)["balance"] for x in (a,b)]
+    rid,lot,path = scenario(mode,quantity)
+    bid_at(path,300,a)
+    bid_at(path,310 if mode!="SEALED" else 200,b)
+    settled(rid,lot)
+    for session,balance,charge in zip((a,b),balances,charges):
+        wallet = request("/wallet",session=session)
+        assert wallet["balance"] == balance-charge, (mode,wallet,charge)
+        assert wallet["reserved"] == 0
+    print(mode+" settlement passed")
+
+# A reserve above all offers must release the reservation without charging.
+before = request("/wallet",session=a)["balance"]
+rid,lot,path = scenario("ENGLISH",reserve=1000)
+bid_at(path,100,a)
+settled(rid,lot,"UNSOLD")
+wallet = request("/wallet",session=a)
+assert wallet["balance"] == before and wallet["reserved"] == 0
+print("Unmet reserve releases credits")
