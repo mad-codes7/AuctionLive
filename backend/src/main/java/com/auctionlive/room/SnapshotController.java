@@ -16,7 +16,7 @@ public class SnapshotController {
  var roles=db.queryForList("SELECT m.role FROM room_member m JOIN app_user u ON u.id=m.user_id WHERE m.room_id=? AND u.email=? AND u.status='ACTIVE'",String.class,id,p.getName());
  if(roles.isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Membership required");
  var room=db.queryForMap("SELECT id,title,mode,visibility,state,version FROM auction_room WHERE id=?",id);
- var lots=db.queryForList("SELECT id,title,description,status,base_price,increment,deadline,CASE WHEN ? IN ('SEALED','VICKREY') AND status='LIVE' THEN NULL WHEN ?='DUTCH' AND status='LIVE' THEN greatest(reserve,base_price-increment*floor(extract(epoch from (clock_timestamp()-started_at))/5)::bigint) ELSE current_price END AS current_price FROM lot WHERE room_id=? ORDER BY created_at,id",room.get("mode"),room.get("mode"),id);
+ var lots=db.queryForList("SELECT id,title,description,status,base_price,increment,deadline,paused_remaining_ms,CASE WHEN ? IN ('SEALED','VICKREY') AND status='LIVE' THEN NULL WHEN ?='DUTCH' AND status='LIVE' THEN greatest(reserve,base_price-increment*floor(extract(epoch from (clock_timestamp()-started_at))/5)::bigint) ELSE current_price END AS current_price FROM lot WHERE room_id=? ORDER BY created_at,id",room.get("mode"),room.get("mode"),id);
  var history=new HashMap<String,Object>();
  if("ENGLISH".equals(room.get("mode")))for(var lot:lots)history.put(lot.get("id").toString(),db.queryForList("SELECT sequence,amount,created_at FROM bid WHERE lot_id=? ORDER BY sequence DESC LIMIT 20",lot.get("id")));
  var results=new HashMap<String,Object>();

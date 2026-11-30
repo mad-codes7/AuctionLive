@@ -1,0 +1,1 @@
+Owner-only pause/resume for English, Silent, IPL and Reverse; fixed deadlines remain unchanged for sealed modes and Dutch. Cancellation releases outstanding reservations and team holds atomically, preserves settled purchases, and cancels queued/live lots. UI controls and paused countdown added. Runtime verification pending.
