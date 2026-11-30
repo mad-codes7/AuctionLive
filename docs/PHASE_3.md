@@ -1,2 +1,2 @@
 # Phase 3
-IPL rule and statistics APIs, accelerated re-auction, conservative purse check, IPL re-auction metadata copy, Redis Stream retention and database event catch-up. Frontend controls, STOMP, presence, exact squad feasibility and integration tests remain pending.
+STOMP client and server, Redis event retention, session validation, presence API (native socket only), IPL rules and conservative supply/purse checks, accelerated reauction, safe removal of participants without bids or teams. Personal notification push, STOMP presence parity, exact global category feasibility and runtime integration verification remain outstanding.
