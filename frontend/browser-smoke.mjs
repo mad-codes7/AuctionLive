@@ -17,7 +17,7 @@ try{
  await host.getByRole("button",{name:/Start 8-team IPL auction/}).click();await host.getByText("6 AI teams", {exact:false}).waitFor();await host.getByRole("button",{name:/Call next player/}).click();await host.getByText("LIVE AUCTION").waitFor();
  await bidder.getByRole("button",{name:/All players/}).click();await bidder.getByText("Showing 108 of 108 players").waitFor();await bidder.getByRole("searchbox").fill("Virat Kohli");await bidder.getByText("Virat Kohli").waitFor();
  await bidder.getByRole("button",{name:"Squads",exact:true}).click();await bidder.getByText("Chennai Super Kings").waitFor();await bidder.getByText("Mumbai Indians").waitFor();
- await bidder.getByRole("button",{name:"Live stage",exact:true}).click();await bidder.getByRole("button",{name:"Next bid",exact:true}).click();await bidder.getByRole("button",{name:/Raise paddle/}).click();await bidder.getByText("Mumbai Indians",{exact:false}).first().waitFor();
+ await bidder.getByRole("button",{name:"Live stage",exact:true}).click();await bidder.locator(".ipl-bid-box input").fill("5000");await bidder.getByRole("button",{name:/Raise paddle/}).click();await bidder.locator(".ipl-current-bid").getByText("Mumbai Indians",{exact:false}).waitFor();
  await bidder.screenshot({path:"screenshots/mobile-ipl-room.png",fullPage:true});assert.ok(await bidder.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  console.log("IPL setup, 2 human franchises, 6 AI teams, 108-player explorer, squads, live bidding and mobile layout passed");
 }finally{await browser.close();}
