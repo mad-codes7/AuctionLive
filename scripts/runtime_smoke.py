@@ -215,3 +215,36 @@ assert all(t["reserved"] == 0 for t in teams.values())
 for session,balance in zip((a,b),balances):
     assert request("/wallet",session=session)["balance"] == balance
 print("IPL team purse and player allocation passed")
+
+# Dutch: accept the server's current ask and settle immediately.
+before = request("/wallet",session=a)["balance"]
+rid,lot,path = scenario("DUTCH",reserve=80)
+ask = request("/rooms/"+rid+"/snapshot",session=a)["lots"][0]["current_price"]
+bid_at(path,ask,a)
+settled(rid,lot)
+wallet = request("/wallet",session=a)
+assert wallet["balance"] == before-ask and wallet["reserved"] == 0
+print("Dutch acceptance and settlement passed")
+
+# Two simultaneous rooms cannot reserve more than the same wallet owns.
+balance = request("/wallet",session=a)["balance"]
+r1,l1,p1 = scenario("ENGLISH")
+r2,l2,p2 = scenario("ENGLISH")
+amount = balance//2+1
+def competing(path):
+    try:
+        bid_at(path,amount,a)
+        return True
+    except urllib.error.HTTPError as e:
+        if e.code != 409: raise
+        return False
+# Sequential HTTP requests still exercise overlapping live reservations.
+assert competing(p1)
+assert not competing(p2)
+wallet = request("/wallet",session=a)
+assert wallet["reserved"] == amount and wallet["available"] == balance-amount
+settled(r1,l1)
+settled(r2,l2,"UNSOLD")
+wallet = request("/wallet",session=a)
+assert wallet["balance"] == balance-amount and wallet["reserved"] == 0
+print("Cross-room overspending protection passed")
