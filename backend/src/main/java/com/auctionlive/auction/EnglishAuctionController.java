@@ -17,7 +17,7 @@ public class EnglishAuctionController {
  private ResponseStatusException fail(HttpStatus s,String m){return new ResponseStatusException(s,m);}
  private Map<String,Object> one(String sql,Object... args){var rows=db.queryForList(sql,args);if(rows.isEmpty())throw fail(HttpStatus.NOT_FOUND,"Resource not found");return rows.getFirst();}
  private UUID user(Principal p){return (UUID)one("SELECT id FROM app_user WHERE email=? AND status='ACTIVE'",p.getName()).get("id");}
- private Map<String,Object> lockRoom(UUID room){var r=one("SELECT * FROM auction_room WHERE id=? FOR UPDATE",room);if(!"ENGLISH".equals(r.get("mode")))throw fail(HttpStatus.CONFLICT,"Mode not implemented");return r;}
+ private Map<String,Object> lockRoom(UUID room){var r=one("SELECT * FROM auction_room WHERE id=? FOR UPDATE",room);if(!Set.of("ENGLISH","SILENT","SEALED","VICKREY","MULTI_UNIT").contains(r.get("mode")))throw fail(HttpStatus.CONFLICT,"Mode not implemented");return r;}
  private Map<String,Object> lockLot(UUID room,UUID lot){return one("SELECT *, deadline <= clock_timestamp() AS expired FROM lot WHERE id=? AND room_id=? FOR UPDATE",lot,room);}
  private void owner(Map<String,Object> r,UUID u){if(!u.equals(r.get("owner_id")))throw fail(HttpStatus.FORBIDDEN,"Owner required");}
  private void event(UUID room,String type){long v=db.queryForObject("UPDATE auction_room SET version=version+1 WHERE id=? RETURNING version",Long.class,room);db.update("INSERT INTO outbox_event(id,room_id,room_version,event_type,payload) VALUES (?,?,?,?, '{}'::jsonb)",UUID.randomUUID(),room,v,type);}
@@ -36,7 +36,8 @@ public class EnglishAuctionController {
  if(!existing.isEmpty()){var e=existing.getFirst();if(!lotId.equals(e.get("lot_id"))||offer.amount()!=((Number)e.get("amount")).longValue())throw fail(HttpStatus.CONFLICT,"Request ID reused");return e;}
  if(!"LIVE".equals(r.get("state"))||!"LIVE".equals(l.get("status"))||Boolean.TRUE.equals(l.get("expired")))throw fail(HttpStatus.CONFLICT,"Bidding closed");
  var prior=db.queryForList("SELECT bidder_id,amount FROM bid WHERE lot_id=? ORDER BY sequence DESC LIMIT 1",lotId);
- long minimum=prior.isEmpty()?((Number)l.get("base_price")).longValue():Math.addExact(((Number)prior.getFirst().get("amount")).longValue(),((Number)l.get("increment")).longValue());
+ boolean sealed=Set.of("SEALED","VICKREY","MULTI_UNIT").contains(r.get("mode"));
+ long minimum=sealed||prior.isEmpty()?((Number)l.get("base_price")).longValue():Math.addExact(((Number)prior.getFirst().get("amount")).longValue(),((Number)l.get("increment")).longValue());
  if(offer.amount()<minimum)throw fail(HttpStatus.BAD_REQUEST,"Bid below minimum");
  // Reserve every participant's latest bid until settlement; conservative interim policy.
  var holds=db.queryForList("SELECT amount FROM reservation WHERE lot_id=? AND wallet_id=?",lotId,wallet);
@@ -45,24 +46,27 @@ public class EnglishAuctionController {
  db.update("UPDATE wallet SET reserved=reserved+?,version=version+1 WHERE id=?",delta,wallet);
  db.update("INSERT INTO reservation(lot_id,wallet_id,amount) VALUES (?,?,?) ON CONFLICT(lot_id,wallet_id) DO UPDATE SET amount=excluded.amount",lotId,wallet,offer.amount());
  UUID id=UUID.randomUUID();var result=one("INSERT INTO bid(id,lot_id,bidder_id,amount,request_id) VALUES (?,?,?,?,?) RETURNING id,lot_id,amount,sequence",id,lotId,u,offer.amount(),offer.requestId());
- db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);event(roomId,"BID_ACCEPTED");return result;
+ if(!sealed){db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);event(roomId,"BID_ACCEPTED");}return result;
  }
  @PostMapping("/settle") @Transactional public Map<String,Object> settle(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId){
  var r=lockRoom(roomId);owner(r,user(p));return settleExpired(roomId,lotId);
  }
  @Transactional public Map<String,Object> settleExpired(UUID roomId,UUID lotId){
- lockRoom(roomId);var l=lockLot(roomId,lotId);
+ var r=lockRoom(roomId);var l=lockLot(roomId,lotId);
  var previous=db.queryForList("SELECT * FROM settlement WHERE lot_id=?",lotId);if(!previous.isEmpty())return previous.getFirst();
  if(!"LIVE".equals(l.get("status"))||!Boolean.TRUE.equals(l.get("expired")))throw fail(HttpStatus.CONFLICT,"Deadline not reached");
- var bids=db.queryForList("SELECT bidder_id,amount FROM bid WHERE lot_id=? ORDER BY amount DESC,sequence ASC LIMIT 1",lotId);
- UUID winner=null;long price=0;if(!bids.isEmpty()&&((Number)bids.getFirst().get("amount")).longValue()>=((Number)l.get("reserve")).longValue()){winner=(UUID)bids.getFirst().get("bidder_id");price=((Number)bids.getFirst().get("amount")).longValue();}
+ var bids=db.query("SELECT bidder_id,amount,sequence FROM bid WHERE lot_id=?",(rs,i)->new AuctionRules.Offer(rs.getObject("bidder_id",UUID.class),rs.getLong("amount"),rs.getLong("sequence")),lotId);
+ var winners=AuctionRules.determine(AuctionRules.Mode.valueOf(r.get("mode").toString()),bids,((Number)l.get("reserve")).longValue(),((Number)l.get("quantity")).intValue());
+ var prices=new HashMap<UUID,Long>();for(var w:winners)prices.put(w.bidder(),w.price());
+ UUID winner=winners.size()==1?winners.getFirst().bidder():null;long price=winners.stream().mapToLong(AuctionRules.Winner::price).sum();
  var holds=db.queryForList("SELECT w.id,w.owner_id,r.amount FROM reservation r JOIN wallet w ON w.id=r.wallet_id WHERE r.lot_id=? ORDER BY w.id FOR UPDATE OF w",lotId);
- for(var h:holds){UUID wid=(UUID)h.get("id");long held=((Number)h.get("amount")).longValue();long debit=Objects.equals(winner,h.get("owner_id"))?price:0;
+ for(var h:holds){UUID wid=(UUID)h.get("id");long held=((Number)h.get("amount")).longValue();long debit=prices.getOrDefault((UUID)h.get("owner_id"),0L);
  db.update("UPDATE wallet SET reserved=reserved-?,balance=balance-?,version=version+1 WHERE id=?",held,debit,wid);
  if(debit>0)db.update("INSERT INTO wallet_ledger(id,wallet_id,amount,type,reference_id) VALUES (?,?,?,?,?)",UUID.randomUUID(),wid,-debit,"AUCTION_PURCHASE",lotId);}
  db.update("DELETE FROM reservation WHERE lot_id=?",lotId);
  db.update("INSERT INTO settlement(lot_id,winner_id,amount) VALUES (?,?,?)",lotId,winner,price);
- db.update("UPDATE lot SET status=? WHERE id=?",winner==null?"UNSOLD":"SOLD",lotId);event(roomId,"LOT_SETTLED");
+ for(var w:winners)db.update("INSERT INTO settlement_winner(lot_id,user_id,price) VALUES (?,?,?)",lotId,w.bidder(),w.price());
+ db.update("UPDATE lot SET status=? WHERE id=?",winners.isEmpty()?"UNSOLD":"SOLD",lotId);event(roomId,"LOT_SETTLED");
  return one("SELECT * FROM settlement WHERE lot_id=?",lotId);
  }
 }
