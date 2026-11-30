@@ -19,6 +19,8 @@ public class SnapshotController {
  var lots=db.queryForList("SELECT id,title,description,status,base_price,increment,deadline,CASE WHEN ? IN ('SEALED','VICKREY') AND status='LIVE' THEN NULL ELSE current_price END AS current_price FROM lot WHERE room_id=? ORDER BY created_at,id",room.get("mode"),id);
  var history=new HashMap<String,Object>();
  if("ENGLISH".equals(room.get("mode")))for(var lot:lots)history.put(lot.get("id").toString(),db.queryForList("SELECT sequence,amount,created_at FROM bid WHERE lot_id=? ORDER BY sequence DESC LIMIT 20",lot.get("id")));
- return Map.of("bids",history,"room",room,"lots",lots,"role",roles.getFirst(),"version",room.get("version"),"serverTime",db.queryForObject("SELECT clock_timestamp()",java.time.OffsetDateTime.class).toString());
+ var results=new HashMap<String,Object>();
+ for(var lot:lots)if(Set.of("SOLD","UNSOLD").contains(lot.get("status")))results.put(lot.get("id").toString(),db.queryForList("SELECT price, user_id=(SELECT id FROM app_user WHERE email=?) AS yours FROM settlement_winner WHERE lot_id=? ORDER BY price DESC,user_id",p.getName(),lot.get("id")));
+ return Map.of("results",results,"bids",history,"room",room,"lots",lots,"role",roles.getFirst(),"version",room.get("version"),"serverTime",db.queryForObject("SELECT clock_timestamp()",java.time.OffsetDateTime.class).toString());
  }
 }

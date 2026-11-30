@@ -31,6 +31,8 @@ public class EnglishAuctionController {
  @PostMapping("/bids") @Transactional public Map<String,Object> bid(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId,@Valid @RequestBody Offer offer){
  var r=lockRoom(roomId);var l=lockLot(roomId,lotId);UUID u=user(p);
  if(db.queryForObject("SELECT count(*) FROM room_member WHERE room_id=? AND user_id=? AND role='BIDDER'",Long.class,roomId,u)==0)throw fail(HttpStatus.FORBIDDEN,"Bidder membership required");
+ boolean ascending=Set.of("ENGLISH","SILENT").contains(r.get("mode"));
+ if(ascending)db.queryForList("SELECT id FROM wallet WHERE owner_id=? OR id IN (SELECT wallet_id FROM reservation WHERE lot_id=?) ORDER BY id FOR UPDATE",u,lotId);
  var w=one("SELECT * FROM wallet WHERE owner_id=? FOR UPDATE",u);UUID wallet=(UUID)w.get("id");
  var existing=db.queryForList("SELECT id,lot_id,amount,sequence FROM bid WHERE bidder_id=? AND request_id=?",u,offer.requestId());
  if(!existing.isEmpty()){var e=existing.getFirst();if(!lotId.equals(e.get("lot_id"))||offer.amount()!=((Number)e.get("amount")).longValue())throw fail(HttpStatus.CONFLICT,"Request ID reused");return e;}
@@ -45,6 +47,7 @@ public class EnglishAuctionController {
  if(((Number)w.get("balance")).longValue()-((Number)w.get("reserved")).longValue()<delta)throw fail(HttpStatus.CONFLICT,"Insufficient available credits");
  db.update("UPDATE wallet SET reserved=reserved+?,version=version+1 WHERE id=?",delta,wallet);
  db.update("INSERT INTO reservation(lot_id,wallet_id,amount) VALUES (?,?,?) ON CONFLICT(lot_id,wallet_id) DO UPDATE SET amount=excluded.amount",lotId,wallet,offer.amount());
+ if(ascending){var others=db.queryForList("SELECT wallet_id,amount FROM reservation WHERE lot_id=? AND wallet_id<>?",lotId,wallet);for(var h:others)db.update("UPDATE wallet SET reserved=reserved-?,version=version+1 WHERE id=?",h.get("amount"),h.get("wallet_id"));db.update("DELETE FROM reservation WHERE lot_id=? AND wallet_id<>?",lotId,wallet);}
  UUID id=UUID.randomUUID();var result=one("INSERT INTO bid(id,lot_id,bidder_id,amount,request_id) VALUES (?,?,?,?,?) RETURNING id,lot_id,amount,sequence",id,lotId,u,offer.amount(),offer.requestId());
  if(!sealed){db.update("UPDATE lot SET current_price=? WHERE id=?",offer.amount(),lotId);event(roomId,"BID_ACCEPTED");}return result;
  }
