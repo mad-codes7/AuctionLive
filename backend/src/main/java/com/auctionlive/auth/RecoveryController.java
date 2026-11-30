@@ -15,9 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 @RestController
 @RequestMapping("/api/v1")
 public class RecoveryController {
+ private static final Logger log=LoggerFactory.getLogger(RecoveryController.class);
  private final JdbcTemplate db;private final JavaMailSender mail;private final PasswordEncoder encoder;private final AuthRateLimiter limiter;private final FindByIndexNameSessionRepository<? extends Session> sessions;private final String origin;
  public RecoveryController(JdbcTemplate db,JavaMailSender mail,PasswordEncoder encoder,AuthRateLimiter limiter,FindByIndexNameSessionRepository<? extends Session> sessions,@Value("${auctionlive.public-origin:http://localhost:8080}") String origin){this.db=db;this.mail=mail;this.encoder=encoder;this.limiter=limiter;this.sessions=sessions;this.origin=origin;}
  record Email(@NotBlank @jakarta.validation.constraints.Email @Size(max=254) String email){}
@@ -32,7 +35,7 @@ public class RecoveryController {
  UUID user=users.getFirst();byte[] random=new byte[32];new SecureRandom().nextBytes(random);String token=Base64.getUrlEncoder().withoutPadding().encodeToString(random);
  db.update("DELETE FROM account_token WHERE user_id=? AND purpose=?",user,purpose);
  db.update("INSERT INTO account_token(token_hash,user_id,purpose,expires_at) VALUES (?,?,?,clock_timestamp()+interval '30 minutes')",hash(token),user,purpose);
- var msg=new SimpleMailMessage();msg.setFrom(mailFrom);msg.setTo(email);msg.setSubject("AuctionLive "+purpose);msg.setText(origin+"/#"+purpose.toLowerCase(Locale.ROOT)+"="+token);try{mail.send(msg);}catch(org.springframework.mail.MailException ex){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Email delivery temporarily unavailable");}
+ var msg=new SimpleMailMessage();msg.setFrom(mailFrom);msg.setTo(email);msg.setSubject("AuctionLive "+purpose);msg.setText(origin+"/#"+purpose.toLowerCase(Locale.ROOT)+"="+token);try{mail.send(msg);}catch(org.springframework.mail.MailException ex){log.error("AuctionLive email delivery failed: {}",ex.getMessage(),ex);throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Email delivery temporarily unavailable");}
  }
  @PostMapping("/auth/verification/request") @Transactional public void verification(@Valid @RequestBody Email e,HttpServletRequest req){issue(e,"VERIFY",req);}
  @PostMapping("/auth/recovery/request") @Transactional public void recovery(@Valid @RequestBody Email e,HttpServletRequest req){issue(e,"RESET",req);}
