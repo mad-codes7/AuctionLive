@@ -393,3 +393,16 @@ assert wallet["balance"] == before-100 and wallet["reserved"] == 0
 request(path+"/settle",{})
 assert request("/wallet",session=a)["balance"] == before-100
 print("Backend restart, overdue settlement and exactly-once debit passed")
+
+# Graceful Redis restart must preserve existing sessions and durable auction results.
+subprocess.run(["docker","compose","restart","redis"],check=True,timeout=90)
+for _ in range(60):
+    try:
+        if request("/wallet",session=a)["balance"] == before-100: break
+    except (OSError,urllib.error.URLError): pass
+    time.sleep(2)
+else:
+    raise AssertionError("Redis session recovery failed")
+assert request("/rooms/"+rid+"/snapshot",session=a)["lots"][0]["status"] == "SOLD"
+assert request("/wallet",session=a)["reserved"] == 0
+print("Redis graceful restart, session persistence and settled auction recovery passed")
