@@ -344,3 +344,19 @@ with a.open(base+reports+"/results.csv",timeout=15) as response:
     rows = list(csv.DictReader(io.StringIO(response.read().decode())))
     assert rows[0]["title"] == "Report lot" and rows[0]["credits"] == "110"
 print("Anti-sniping cap, chat, watchlist, analytics, replay and CSV passed")
+
+# Notifications are private, persistent and individually markable as read.
+outbid = next(n for n in request("/rooms/notifications",session=a) if n["lot_id"]==lot and n["kind"]=="OUTBID")
+winner_notice = next(n for n in request("/rooms/notifications",session=b) if n["lot_id"]==lot and n["kind"]=="WINNER")
+assert not any(n["id"]==winner_notice["id"] for n in request("/rooms/notifications",session=a))
+request("/rooms/notifications/"+winner_notice["id"]+"/read",{},a)
+assert next(n for n in request("/rooms/notifications",session=b) if n["id"]==winner_notice["id"])["read_at"] is None
+request("/rooms/notifications/"+outbid["id"]+"/read",{},a)
+assert next(n for n in request("/rooms/notifications",session=a) if n["id"]==outbid["id"])["read_at"] is not None
+print("Notification isolation and read status passed")
+
+# Normal accounts cannot inspect administrative data or adjust credits.
+for endpoint in ("/admin/overview","/admin/users","/admin/audit"):
+    rejected(lambda: request(endpoint,session=a))
+rejected(lambda: request("/admin/users/"+str(uuid.uuid4())+"/credits",{"requestId":str(uuid.uuid4()),"amount":100,"reason":"Unauthorized test"},a))
+print("Administrative authorization passed")
