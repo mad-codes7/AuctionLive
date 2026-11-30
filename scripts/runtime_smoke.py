@@ -88,3 +88,29 @@ assert request("/wallet",session=loser)["balance"] == 50000
 request(path+"/settle",{})
 assert request("/wallet",session=winner)["balance"] == 49900
 print("Concurrent bidding, idempotency and settlement passed")
+
+# Confidential offers and second-price settlement.
+room = request("/rooms",{"title":"CI Vickrey","mode":"VICKREY","visibility":"PUBLIC","participantLimit":10})
+rid = room["id"]
+lot = request("/rooms/"+rid+"/lots",{"title":"Private lot","description":"Second price","basePrice":100,"reserve":100,"increment":10,"quantity":1,"durationSeconds":10})["id"]
+for session in (a,b):
+    request("/rooms/"+rid+"/join",{"spectator":False},session)
+path = "/rooms/"+rid+"/lots/"+lot
+before_a = request("/wallet",session=a)["balance"]
+before_b = request("/wallet",session=b)["balance"]
+request(path+"/start",{})
+request(path+"/bids",{"requestId":str(uuid.uuid4()),"amount":300},a)
+request(path+"/bids",{"requestId":str(uuid.uuid4()),"amount":200},b)
+private = request("/rooms/"+rid+"/snapshot",session=b)
+assert private["lots"][0].get("current_price") is None
+assert not private.get("bids",{}).get(lot)
+for _ in range(25):
+    state = request("/rooms/"+rid+"/snapshot")
+    if state["lots"][0]["status"]=="SOLD": break
+    time.sleep(1)
+assert state["lots"][0]["status"]=="SOLD"
+assert request("/wallet",session=a)["balance"] == before_a-200
+assert request("/wallet",session=b)["balance"] == before_b
+assert request("/wallet",session=a)["reserved"] == 0
+assert request("/wallet",session=b)["reserved"] == 0
+print("Vickrey confidentiality and second-price settlement passed")

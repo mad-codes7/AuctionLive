@@ -1,0 +1,2 @@
+# Runtime verification
+Verified run 46383299839: backend Maven verify, frontend build, Docker startup, account verification, authentication, room and lot persistence, concurrent English bids, duplicate bid and settlement, wallet reservation and exactly-once deduction passed. Vickrey runtime privacy and second-price tests added subsequently; results pending. STOMP delivery and exact global IPL feasibility remain unverified.
