@@ -1,0 +1,2 @@
+# Auction mode foundation
+Pure winner selection and Dutch price calculation implemented with unit tests authored for eight mode identifiers (IPL shares ascending winner selection). These helpers are not yet wired to the live transactional engine. Reverse uses reserve as maximum acceptable price, zero as no ceiling. IPL team/player and multi-winner settlement tables added; team constraints, mode-specific admission, Dutch atomic acceptance, sealed confidentiality, wallet integration, API/UI and test execution remain pending.
