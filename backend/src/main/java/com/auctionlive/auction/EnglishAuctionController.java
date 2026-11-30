@@ -27,7 +27,7 @@ public class EnglishAuctionController {
  if("DUTCH".equals(r.get("mode"))&&(((Number)l.get("reserve")).longValue()<1||((Number)l.get("reserve")).longValue()>((Number)l.get("base_price")).longValue()))throw fail(HttpStatus.BAD_REQUEST,"Dutch floor must be positive and no higher than base");
  if("IPL".equals(r.get("mode"))&&(db.queryForObject("SELECT count(*) FROM auction_player WHERE lot_id=?",Long.class,lotId)==0||db.queryForObject("SELECT count(*) FROM auction_team WHERE room_id=?",Long.class,roomId)==0))throw fail(HttpStatus.CONFLICT,"Register player and teams first");
  if(db.queryForObject("SELECT count(*) FROM lot WHERE room_id=? AND status='LIVE'",Long.class,roomId)>0)throw fail(HttpStatus.CONFLICT,"Another lot is live");
- db.update("UPDATE lot SET status='LIVE',deadline=clock_timestamp()+duration_seconds*interval '1 second',current_price=base_price,started_at=clock_timestamp() WHERE id=?",lotId);
+ db.update("UPDATE lot SET status='LIVE',deadline=clock_timestamp()+CASE WHEN source_lot_id IS NOT NULL AND (SELECT accelerated_seconds FROM auction_room WHERE id=lot.room_id)>0 THEN (SELECT accelerated_seconds FROM auction_room WHERE id=lot.room_id) ELSE duration_seconds END*interval '1 second',current_price=base_price,started_at=clock_timestamp() WHERE id=?",lotId);
  db.update("UPDATE auction_room SET state='LIVE' WHERE id=?",roomId);event(roomId,"LOT_STARTED");
  }
  @PostMapping("/bids") @Transactional public Map<String,Object> bid(Principal p,@PathVariable UUID roomId,@PathVariable UUID lotId,@Valid @RequestBody Offer offer){
@@ -53,6 +53,7 @@ public class EnglishAuctionController {
  var category=one("SELECT category FROM auction_player WHERE lot_id=?",lotId).get("category");
  var limits=db.queryForList("SELECT max_players FROM squad_category_limit WHERE room_id=? AND category=?",roomId,category);
  if(!limits.isEmpty()&&db.queryForObject("SELECT count(*) FROM team_player tp JOIN auction_player ap ON ap.lot_id=tp.lot_id WHERE tp.team_id=? AND ap.category=?",Long.class,tid,category)>=((Number)limits.getFirst().get("max_players")).intValue())throw fail(HttpStatus.CONFLICT,"Category limit reached");
+ long need=Math.max(0,((Number)r.get("squad_min")).longValue()-db.queryForObject("SELECT count(*) FROM team_player WHERE team_id=?",Long.class,tid)-1);long cheapest=db.queryForObject("SELECT coalesce(min(base_price),0) FROM lot WHERE room_id=? AND status='QUEUED'",Long.class,roomId);if(need>0&&(cheapest==0||offer.amount()+need*cheapest>((Number)team.get("purse")).longValue()))throw fail(HttpStatus.CONFLICT,"Preserve purse for minimum squad");
  if(offer.amount()>((Number)team.get("purse")).longValue())throw fail(HttpStatus.CONFLICT,"Insufficient team purse");
  db.update("UPDATE auction_team SET reserved=CASE WHEN id=? THEN ? ELSE 0 END WHERE room_id=?",tid,offer.amount(),roomId);
  }else if(!reverse){var holds=db.queryForList("SELECT amount FROM reservation WHERE lot_id=? AND wallet_id=?",lotId,wallet);

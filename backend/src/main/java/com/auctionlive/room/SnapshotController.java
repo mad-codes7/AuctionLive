@@ -22,6 +22,6 @@ public class SnapshotController {
  var results=new HashMap<String,Object>();
  for(var lot:lots)if(Set.of("SOLD","UNSOLD").contains(lot.get("status")))results.put(lot.get("id").toString(),db.queryForList("SELECT price, user_id=(SELECT id FROM app_user WHERE email=?) AS yours FROM settlement_winner WHERE lot_id=? ORDER BY price DESC,user_id",p.getName(),lot.get("id")));
  var teams=db.queryForList("SELECT t.id,t.name,t.purse,t.reserved,count(tp.lot_id) AS squad_size FROM auction_team t LEFT JOIN team_player tp ON tp.team_id=t.id WHERE t.room_id=? GROUP BY t.id ORDER BY t.name",id);
- return Map.of("teams",teams,"results",results,"bids",history,"room",room,"lots",lots,"role",roles.getFirst(),"version",room.get("version"),"serverTime",db.queryForObject("SELECT clock_timestamp()",java.time.OffsetDateTime.class).toString());
+ return Map.of("teams",teams,"results",results,"bids",history,"room",room,"lots",lots,"role",roles.getFirst(),"version",room.get("version"),"serverTime",db.queryForObject("SELECT clock_timestamp()",(rs,n)->rs.getObject(1,java.time.OffsetDateTime.class)).toString());
  }
 }

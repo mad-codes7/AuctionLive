@@ -1,0 +1,1 @@
+ALTER TABLE auction_room ADD COLUMN squad_min integer NOT NULL DEFAULT 0 CHECK(squad_min BETWEEN 0 AND 100), ADD COLUMN accelerated_seconds integer NOT NULL DEFAULT 0 CHECK(accelerated_seconds BETWEEN 0 AND 86400), ADD CONSTRAINT squad_range CHECK(squad_min<=squad_max);
