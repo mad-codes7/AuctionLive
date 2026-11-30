@@ -28,7 +28,6 @@ public class AuthController {
  limiter.check("login-network",req.getRemoteAddr(),120,60);
  limiter.check("login-account",email(c),10,60);
  if(c.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72 || !accounts.authenticate(email(c),c.password()))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid credentials");
- if(!accounts.verified(email(c)))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Verify your email before signing in");
  req.getSession(true);req.changeSessionId();
  var context=SecurityContextHolder.createEmptyContext();
  context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(email(c),null,accounts.roles(email(c)).stream().map(r->new SimpleGrantedAuthority("ROLE_"+r)).toList()));
