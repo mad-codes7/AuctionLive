@@ -23,6 +23,7 @@ public class AccountService {
  var hashes=db.query("SELECT password_hash FROM app_user WHERE email=? AND status='ACTIVE'",(rs,n)->rs.getString(1),email);
  boolean matches=encoder.matches(password,hashes.isEmpty()?dummyHash:hashes.getFirst());return !hashes.isEmpty()&&matches;
  }
+ public boolean verified(String email){return Boolean.TRUE.equals(db.queryForObject("SELECT email_verified FROM app_user WHERE email=?",Boolean.class,email));}
  public List<String> roles(String email){return db.query("SELECT r.role FROM user_role r JOIN app_user u ON u.id=r.user_id WHERE u.email=? AND u.status=\'ACTIVE\'",(rs,n)->rs.getString(1),email);}
  public Map<String,Object> wallet(String email){return db.queryForMap("SELECT w.balance,w.reserved,w.balance-w.reserved AS available FROM wallet w JOIN app_user u ON u.id=w.owner_id WHERE u.email=?",email);}
 }

@@ -1,2 +1,2 @@
-# Phase 1 progress
-Verification and recovery APIs and React screens, profile display name and password settings, indexed Redis sessions, local Mailpit. Registration requests verification; existing accounts can still sign in without verification. Profile pictures, mandatory verification, remote session controls, suspension and runtime tests remain pending. Local email inbox: http://localhost:8025. Production SMTP requires configuration.
+# Phase 1
+Account verification is required at login, including existing accounts. Resend from sign-in. Recovery tokens expire in 30 minutes. Profile PNG upload (256 KiB, 512px maximum), active session listing and revocation, administrator suspension/reactivation and audit records are implemented. Mailpit local inbox http://localhost:8025; production SMTP must be configured. Runtime tests remain required; existing WebSocket sessions and concurrent session revocation require explicit integration tests.
