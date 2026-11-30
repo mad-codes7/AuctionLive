@@ -1,0 +1,2 @@
+# Auto-bidding
+English and Silent only. Private per-user per-lot maximum, editable or removable. Worker attempts one increment per room per 500ms scan, prioritizing highest maximum then configuration time and user ID. Uses the same transactional bid engine and wallet checks; no pre-reservation of maximum. Room lock serializes workers and manual bids. Scheduler latency can affect final-second bids; synchronous proxy bidding, frontend and tests remain pending.
