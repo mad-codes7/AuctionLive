@@ -1,0 +1,22 @@
+package com.auctionlive.room;
+import java.util.*;
+import java.security.Principal;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+@RestController
+@RequestMapping("/api/v1/rooms")
+public class SnapshotController {
+ private final JdbcTemplate db;
+ public SnapshotController(JdbcTemplate db){this.db=db;}
+ @GetMapping("/{id}/snapshot") @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+ public Map<String,Object> snapshot(Principal p,@PathVariable UUID id){
+ var roles=db.queryForList("SELECT m.role FROM room_member m JOIN app_user u ON u.id=m.user_id WHERE m.room_id=? AND u.email=? AND u.status='ACTIVE'",String.class,id,p.getName());
+ if(roles.isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Membership required");
+ var room=db.queryForMap("SELECT id,title,mode,visibility,state,version FROM auction_room WHERE id=?",id);
+ var lots=db.queryForList("SELECT id,title,description,status,base_price,increment,deadline,CASE WHEN ? IN ('SEALED','VICKREY') AND status='LIVE' THEN NULL ELSE current_price END AS current_price FROM lot WHERE room_id=? ORDER BY created_at,id",room.get("mode"),id);
+ return Map.of("room",room,"lots",lots,"role",roles.getFirst(),"version",room.get("version"),"serverTime",db.queryForObject("SELECT clock_timestamp()",java.time.OffsetDateTime.class).toString());
+ }
+}
