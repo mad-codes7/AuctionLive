@@ -1,2 +1,2 @@
-# IPL management
-Owner-only draft APIs create teams with virtual purses and assign player categories to queued lots. Room members can view team purse and squad size. Live IPL bidding, purse settlement, squad constraints, player stats editing and frontend remain pending.
+# IPL live auction
+Draft owner APIs register teams and player categories. The shared engine validates team membership, purse and maximum squad size (default 25), reserves only the leading team's bid, settles from team purse and allocates the player atomically. Snapshot shows team purses and squad sizes. Team/player setup UI, configurable squad/category constraints, minimum squad feasibility and tests remain pending.
