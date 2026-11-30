@@ -121,7 +121,7 @@ export function Workspace({
       (r) =>
         (categoryFilter === "ALL" ||
           (r.category || "General") === categoryFilter) &&
-        (filter === "ALL" || r.mode === filter) &&
+        r.mode === "IPL" &&
         (r.title + " " + r.mode)
           .toLowerCase()
           .includes(search.trim().toLowerCase()),
@@ -312,29 +312,8 @@ export function Workspace({
                   placeholder="Search by room name"
                 />
               </label>
-              <label>
-                Mode filter
-                <select
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  {[
-                    "ALL",
-                    "ENGLISH",
-                    "IPL",
-                    "DUTCH",
-                    "REVERSE",
-                    "SEALED",
-                    "VICKREY",
-                    "SILENT",
-                    "MULTI_UNIT",
-                  ].map((m) => (
-                    <option key={m} value={m}>
-                      {displayMode(m)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <span className="ipl-only-pill">IPL AUCTION MODE</span>
+
             </div>
             <details>
               <summary>Room filters and access</summary>
@@ -428,7 +407,7 @@ export function Workspace({
               act(async () => {
                 const r = await request("/rooms", {
                   title,
-                  mode: auctionMode,
+                  mode: "IPL",
                   visibility,
                   participantLimit: 50,
                 });
@@ -452,16 +431,7 @@ export function Workspace({
               });
             }}
           >
-            <h2>
-              {auctionMode === "IPL"
-                ? "Host an IPL auction"
-                : "Host an auction"}
-            </h2>
-            <p>
-              {auctionMode === "IPL"
-                ? "Open a room, invite bidders, then set up the teams and player pool."
-                : "Choose an auction format and open a room."}
-            </p>
+            <p className="eyebrow">THE IPL AUCTION ROOM</p><h2>Host an IPL auction</h2><p>Pick your franchise, invite one friend and let AI franchises complete the eight-team auction.</p>
             <label>
               Room title
               <input
@@ -471,28 +441,8 @@ export function Workspace({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            <label>
-              Mode
-              <select
-                value={auctionMode}
-                onChange={(e) => setAuctionMode(e.target.value)}
-              >
-                {[
-                  "ENGLISH",
-                  "SILENT",
-                  "SEALED",
-                  "VICKREY",
-                  "MULTI_UNIT",
-                  "DUTCH",
-                  "REVERSE",
-                  "IPL",
-                ].map((m) => (
-                  <option key={m} value={m}>
-                    {displayMode(m)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <input type="hidden" value="IPL" />
+
             <label>
               Visibility
               <select
@@ -504,7 +454,7 @@ export function Workspace({
               </select>
             </label>
             <button type="submit" disabled={busy}>
-              {auctionMode === "IPL" ? "Create IPL room" : "Create room"}
+              Create IPL room
             </button>
           </form>
         </>
