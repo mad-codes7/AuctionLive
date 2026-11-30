@@ -30,7 +30,8 @@ public class RoomController {
  return db.queryForList("SELECT r.id,r.title,r.mode,r.visibility,r.state,r.participant_limit,r.created_at FROM auction_room r WHERE (r.visibility='PUBLIC' OR EXISTS(SELECT 1 FROM room_member m WHERE m.room_id=r.id AND m.user_id=?)) AND (lower(r.title) LIKE ('%' || lower(?) || '%')) ORDER BY r.created_at DESC LIMIT 100",user(p),search.isEmpty()?"":search);
  }
  @PostMapping @ResponseStatus(HttpStatus.CREATED) @Transactional public Map<String,Object> create(Principal p,@Valid @RequestBody CreateRoom input){
- UUID u=user(p),id=UUID.randomUUID();String code=null;
+ UUID u=user(p),id=UUID.randomUUID();
+ if(db.queryForObject("SELECT count(*) FROM user_role WHERE user_id=? AND role=\'AUCTIONEER\'",Long.class,u)==0)throw error(HttpStatus.FORBIDDEN,"Auctioneer required");String code=null;
  if(input.visibility()==Visibility.PRIVATE){byte[] bytes=new byte[24];new SecureRandom().nextBytes(bytes);code=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);}
  db.update("INSERT INTO auction_room(id,owner_id,title,mode,visibility,invite_hash,participant_limit) VALUES (?,?,?,?,?,?,?)",id,u,input.title().trim(),input.mode().name(),input.visibility().name(),code==null?null:hash(code),input.participantLimit());
  db.update("INSERT INTO room_member(room_id,user_id,role) VALUES (?,?,'OWNER')",id,u);
