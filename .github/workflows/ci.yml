@@ -22,3 +22,22 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund && npm run build
         working-directory: frontend
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTGRES_PASSWORD: ci-disposable-password
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/actuator/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: python3 scripts/runtime_smoke.py
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v
