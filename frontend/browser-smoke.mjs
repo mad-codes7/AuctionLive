@@ -1,16 +1,27 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+await mkdir('screenshots',{recursive:true});
 const browser = await chromium.launch({headless:true});
 try {
  const page = await browser.newPage({viewport:{width:390,height:844}});
  await page.goto('http://localhost:8080');
  await page.getByRole('heading',{name:'Every bid counts.'}).waitFor();
+ await page.screenshot({path:'screenshots/mobile-minimal.png',fullPage:true});
+ const desktop=await browser.newPage({viewport:{width:1440,height:1000}});
+ await desktop.goto('http://localhost:8080');
+ await desktop.getByRole('heading',{name:'Every bid counts.'}).waitFor();
+ await desktop.screenshot({path:'screenshots/desktop-minimal.png',fullPage:true});
+ await desktop.getByRole('button',{name:'Switch theme'}).click();
+ await desktop.screenshot({path:'screenshots/desktop-obsidian.png',fullPage:true});
  await page.getByRole('button',{name:'Switch theme'}).click();
  assert.equal(await page.locator('main').getAttribute('data-theme'),'obsidian');
  await page.reload();
  assert.equal(await page.locator('main').getAttribute('data-theme'),'obsidian');
+ await page.screenshot({path:'screenshots/mobile-obsidian.png',fullPage:true});
  await page.getByRole('button',{name:'Create account'}).click();
  await page.getByRole('heading',{name:'Create account'}).waitFor();
+ await page.screenshot({path:'screenshots/mobile-registration.png',fullPage:true});
  await page.getByLabel('Email',{exact:true}).fill('browser-'+Date.now()+'@example.com');
  await page.getByLabel('Password',{exact:true}).fill('BrowserTest123!');
  await page.getByRole('button',{name:'Register',exact:true}).click();
