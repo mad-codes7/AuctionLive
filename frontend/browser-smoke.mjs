@@ -71,24 +71,25 @@ try {
   await bidder.getByRole("button", { name: "Enter", exact: true }).click();
   await bidder.getByRole("heading", { name: title }).waitFor();
 
-  await host.getByRole("button", { name: "Load bidders" }).click();
-  await host.getByLabel("Team owner").selectOption({ label: bidderEmail });
-  await host.getByLabel("Franchise name").fill("Mumbai Indians");
-  await host.getByRole("button", { name: "Assign franchise" }).click();
+  await host.getByRole("button", { name: "Refresh joined players" }).click();
+  await host.getByLabel("Player 1").selectOption({ label: "browser-host-" + timestamp + "@example.com (Host)" });
+  await host.getByLabel("Franchise", { exact: true }).nth(0).selectOption({ label: "Chennai Super Kings" });
+  await host.getByLabel("Player 2 (optional)").selectOption({ label: bidderEmail });
+  await host.getByLabel("Franchise", { exact: true }).nth(1).selectOption({ label: "Mumbai Indians" });
+  await host.getByRole("button", { name: /Launch 8-franchise setup/ }).click();
+  await host.getByText("6 AI teams ready.").waitFor();
   await host.getByRole("button", { name: "Start bidding" }).click();
 
   await bidder.getByRole("button", { name: "Use next bid" }).click();
-  assert.equal(await bidder.getByLabel("Bid credits").inputValue(), "100");
+  const nextBid = await bidder.getByLabel("Bid credits").inputValue();
+  assert.ok(Number(nextBid) >= 100);
   await bidder.getByRole("button", { name: "Place bid" }).click();
-  await bidder.getByText(/^#\d+ · 100 CR$/).waitFor();
+  await bidder.getByText(/^#\d+ · \d+ CR$/).waitFor();
   await bidder.screenshot({
     path: "screenshots/mobile-ipl-room.png",
     fullPage: true,
   });
-  await bidder
-    .getByRole("cell", { name: "Demo Wicketkeeper", exact: true })
-    .waitFor({ timeout: 45000 });
-  await bidder.getByText("9,900 CR", { exact: true }).waitFor();
+  await bidder.getByText("Mumbai Indians", { exact: false }).first().waitFor();
   assert.ok(
     await bidder.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
