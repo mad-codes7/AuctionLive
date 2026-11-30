@@ -6,8 +6,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.session.*;
@@ -21,13 +19,12 @@ import org.slf4j.LoggerFactory;
 @RequestMapping("/api/v1")
 public class RecoveryController {
  private static final Logger log=LoggerFactory.getLogger(RecoveryController.class);
- private final JdbcTemplate db;private final JavaMailSender mail;private final PasswordEncoder encoder;private final AuthRateLimiter limiter;private final FindByIndexNameSessionRepository<? extends Session> sessions;private final String origin;
- public RecoveryController(JdbcTemplate db,JavaMailSender mail,PasswordEncoder encoder,AuthRateLimiter limiter,FindByIndexNameSessionRepository<? extends Session> sessions,@Value("${auctionlive.public-origin:http://localhost:8080}") String origin){this.db=db;this.mail=mail;this.encoder=encoder;this.limiter=limiter;this.sessions=sessions;this.origin=origin;}
+ private final JdbcTemplate db;private final ResendEmailService mail;private final PasswordEncoder encoder;private final AuthRateLimiter limiter;private final FindByIndexNameSessionRepository<? extends Session> sessions;private final String origin;
+ public RecoveryController(JdbcTemplate db,ResendEmailService mail,PasswordEncoder encoder,AuthRateLimiter limiter,FindByIndexNameSessionRepository<? extends Session> sessions,@Value("${auctionlive.public-origin:http://localhost:8080}") String origin){this.db=db;this.mail=mail;this.encoder=encoder;this.limiter=limiter;this.sessions=sessions;this.origin=origin;}
  record Email(@NotBlank @jakarta.validation.constraints.Email @Size(max=254) String email){}
  record Token(@NotBlank @Size(max=100) String token){}
  record Reset(@NotBlank @Size(max=100) String token,@NotBlank @Size(min=10,max=72) String password){}
  record Profile(@NotBlank @Size(max=80) String displayName){}
- @Value("${auctionlive.mail-from:no-reply@auctionlive.local}") private String mailFrom;
  private String hash(String token){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  private void issue(Email input,String purpose,HttpServletRequest req){
  String email=input.email().trim().toLowerCase(Locale.ROOT);limiter.check("mail-network",req.getRemoteAddr(),30,3600);limiter.check("mail-"+purpose,email,3,3600);
@@ -35,7 +32,7 @@ public class RecoveryController {
  UUID user=users.getFirst();byte[] random=new byte[32];new SecureRandom().nextBytes(random);String token=Base64.getUrlEncoder().withoutPadding().encodeToString(random);
  db.update("DELETE FROM account_token WHERE user_id=? AND purpose=?",user,purpose);
  db.update("INSERT INTO account_token(token_hash,user_id,purpose,expires_at) VALUES (?,?,?,clock_timestamp()+interval '30 minutes')",hash(token),user,purpose);
- var msg=new SimpleMailMessage();msg.setFrom(mailFrom);msg.setTo(email);msg.setSubject("AuctionLive "+purpose);msg.setText(origin+"/#"+purpose.toLowerCase(Locale.ROOT)+"="+token);try{mail.send(msg);}catch(org.springframework.mail.MailException ex){log.error("AuctionLive email delivery failed: {}",ex.getMessage(),ex);throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Email delivery temporarily unavailable");}
+ String subject=purpose.equals("VERIFY")?"Verify your AuctionLive email":"Reset your AuctionLive password";String link=origin+"/#"+purpose.toLowerCase(Locale.ROOT)+"="+token;try{mail.send(email,subject,"Use this secure link to continue: "+link);}catch(RuntimeException ex){log.error("AuctionLive Resend delivery failed: {}",ex.getMessage(),ex);throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Email delivery temporarily unavailable");}
  }
  @PostMapping("/auth/verification/request") @Transactional public void verification(@Valid @RequestBody Email e,HttpServletRequest req){issue(e,"VERIFY",req);}
  @PostMapping("/auth/recovery/request") @Transactional public void recovery(@Valid @RequestBody Email e,HttpServletRequest req){issue(e,"RESET",req);}
