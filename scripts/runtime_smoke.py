@@ -367,3 +367,29 @@ with a.open(base+reports+"/results.pdf",timeout=15) as response:
     pdf = response.read()
     assert pdf.startswith(b"%PDF-") and b"%%EOF" in pdf[-100:]
 print("PDF report export passed")
+
+# Restart the application while an accepted bid remains reserved.
+import subprocess
+rid = request("/rooms",{"title":"Restart recovery","mode":"ENGLISH","visibility":"PUBLIC","participantLimit":10})["id"]
+lot = request("/rooms/"+rid+"/lots",{"title":"Persistent lot","description":"","basePrice":100,"reserve":100,"increment":10,"quantity":1,"durationSeconds":20})["id"]
+request("/rooms/"+rid+"/join",{"spectator":False},a)
+path = "/rooms/"+rid+"/lots/"+lot
+before = request("/wallet",session=a)["balance"]
+request(path+"/start",{})
+bid_at(path,100,a)
+assert request("/wallet",session=a)["reserved"] == 100
+subprocess.run(["docker","compose","restart","backend"],check=True,timeout=90)
+for _ in range(90):
+    try:
+        with urllib.request.urlopen("http://localhost:8080/actuator/health",timeout=3) as response:
+            if json.load(response)["status"] == "UP": break
+    except (OSError,urllib.error.URLError): pass
+    time.sleep(2)
+else:
+    raise AssertionError("Backend did not recover")
+settled(rid,lot)
+wallet = request("/wallet",session=a)
+assert wallet["balance"] == before-100 and wallet["reserved"] == 0
+request(path+"/settle",{})
+assert request("/wallet",session=a)["balance"] == before-100
+print("Backend restart, overdue settlement and exactly-once debit passed")
