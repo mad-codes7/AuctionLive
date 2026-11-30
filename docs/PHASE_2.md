@@ -1,0 +1,2 @@
+# Phase 2
+Room settings, category, password, scheduling/lobby, pre-live participant removal, lot editing, queue positions, PNG galleries, CSV preview/import, non-IPL unsold re-auction and lot watchlists. Discovery mode filter and title sorting. Invitation links and category filtering still require completion; IPL re-auction and live participant removal are deliberately restricted pending engine-safe handling. Runtime tests pending.
