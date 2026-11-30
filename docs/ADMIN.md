@@ -1,0 +1,2 @@
+# Administration
+Admin endpoints require ROLE_ADMIN and independently check active database role. User listing, overview counters, recent audit and idempotent credit adjustments are available. Adjustments cannot reduce balance below reservations. Personal wallet ledger is authenticated and scoped to active account. No default administrator is seeded; provisioning, suspension, complaints, admin UI and runtime verification remain pending.
