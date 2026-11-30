@@ -18,6 +18,8 @@ public class TeamController {
  var rows=db.queryForList("SELECT r.id FROM auction_room r JOIN app_user u ON u.id=r.owner_id WHERE r.id=? AND u.email=? AND u.status='ACTIVE' AND r.mode='IPL' AND r.state='DRAFT' FOR UPDATE OF r",room,p.getName());
  if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Draft IPL room owner required");
  if(db.queryForObject("SELECT count(*) FROM room_member WHERE room_id=? AND user_id=? AND role='BIDDER'",Long.class,room,input.ownerId())==0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Bidder membership required");
+ if(db.queryForObject("SELECT count(*) FROM auction_team WHERE room_id=? AND owner_id=?",Long.class,room,input.ownerId())>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"This bidder already owns a team");
+ if(db.queryForObject("SELECT count(*) FROM auction_team WHERE room_id=? AND name=?",Long.class,room,input.name().trim())>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Team name already in use");
  UUID id=UUID.randomUUID();db.update("INSERT INTO auction_team(id,room_id,owner_id,name,purse) VALUES (?,?,?,?,?)",id,room,input.ownerId(),input.name().trim(),input.purse());return Map.of("id",id);
  }
  @GetMapping public Object list(Principal p,@PathVariable UUID room){
