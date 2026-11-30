@@ -17,6 +17,8 @@ public class SnapshotController {
  if(roles.isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Membership required");
  var room=db.queryForMap("SELECT id,title,mode,visibility,state,version FROM auction_room WHERE id=?",id);
  var lots=db.queryForList("SELECT id,title,description,status,base_price,increment,deadline,CASE WHEN ? IN ('SEALED','VICKREY') AND status='LIVE' THEN NULL ELSE current_price END AS current_price FROM lot WHERE room_id=? ORDER BY created_at,id",room.get("mode"),id);
- return Map.of("room",room,"lots",lots,"role",roles.getFirst(),"version",room.get("version"),"serverTime",db.queryForObject("SELECT clock_timestamp()",java.time.OffsetDateTime.class).toString());
+ var history=new HashMap<String,Object>();
+ if("ENGLISH".equals(room.get("mode")))for(var lot:lots)history.put(lot.get("id").toString(),db.queryForList("SELECT sequence,amount,created_at FROM bid WHERE lot_id=? ORDER BY sequence DESC LIMIT 20",lot.get("id")));
+ return Map.of("bids",history,"room",room,"lots",lots,"role",roles.getFirst(),"version",room.get("version"),"serverTime",db.queryForObject("SELECT clock_timestamp()",java.time.OffsetDateTime.class).toString());
  }
 }

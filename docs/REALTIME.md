@@ -1,3 +1,3 @@
 # Realtime transport
-Initial native WebSocket endpoint /ws?room=<uuid> sends version-only invalidations to authenticated room members. Redis Pub/Sub relays committed outbox events across instances. Membership is rechecked before delivery. Snapshot polling remains the recovery path. Publication is at-least-once on retries, and Pub/Sub is not durable.
-Pending: frontend socket integration, STOMP, Redis Streams replay, session revocation on existing sockets, connection limits, proxy origin verification, integration/load tests. No runtime verification yet.
+Native authenticated WebSocket /ws?room=<uuid> delivers version-only invalidations via Redis Pub/Sub and committed PostgreSQL outbox. Frontend reconnects with exponential backoff and refreshes snapshots on events and every five seconds. English snapshots include recent bid amounts and sequences. Lot configuration now accepts description, base, reserve, increment and duration.
+Pending: STOMP, Redis Streams replay, active session revocation, connection limits, proxy origin verification, immediate outbid release and runtime tests.
