@@ -36,6 +36,7 @@ jobs:
             sleep 2
           done
           exit 1
+      - run: python3 -m pip install websocket-client==1.8.0
       - run: python3 scripts/runtime_smoke.py
       - if: failure()
         run: docker compose logs --no-color

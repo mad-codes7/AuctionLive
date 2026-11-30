@@ -114,3 +114,23 @@ assert request("/wallet",session=b)["balance"] == before_b
 assert request("/wallet",session=a)["reserved"] == 0
 assert request("/wallet",session=b)["reserved"] == 0
 print("Vickrey confidentiality and second-price settlement passed")
+
+# Real STOMP subscription and event delivery through the reverse proxy.
+import websocket
+room = request("/rooms",{"title":"CI STOMP","mode":"ENGLISH","visibility":"PUBLIC","participantLimit":10})
+rid = room["id"]
+lot = request("/rooms/"+rid+"/lots",{"title":"Socket lot","description":"","basePrice":100,"reserve":100,"increment":10,"quantity":1,"durationSeconds":30})["id"]
+jar = next(h.cookiejar for h in client.handlers if isinstance(h,urllib.request.HTTPCookieProcessor))
+cookie = "; ".join(c.name+"="+c.value for c in jar)
+ws = websocket.create_connection("ws://localhost:8080/ws/stomp",cookie=cookie,subprotocols=["v12.stomp"],timeout=10)
+try:
+    ws.send("CONNECT\naccept-version:1.2\nhost:localhost\nheart-beat:0,0\n\n\x00")
+    assert "CONNECTED" in ws.recv()
+    ws.send("SUBSCRIBE\nid:room\ndestination:/topic/rooms/"+rid+"\nack:auto\n\n\x00")
+    time.sleep(1)
+    request("/rooms/"+rid+"/lots/"+lot+"/start",{})
+    frame = ws.recv()
+    assert "MESSAGE" in frame and "version" in frame, frame
+finally:
+    ws.close()
+print("STOMP room delivery passed")
