@@ -145,3 +145,6 @@ details > button { margin-bottom:8px; }
 @media(max-width:700px){.ipl-manager-row{grid-template-columns:1fr}.ipl-manager-row>b{padding:0}.ipl-manager-count{grid-template-columns:repeat(2,minmax(0,1fr))}.ipl-set-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ipl-settings-grid,.ipl-squad-grid{grid-template-columns:1fr}.ipl-explorer-tools{grid-template-columns:1fr 1fr}.ipl-spotlight{grid-template-columns:60px minmax(0,1fr)}.ipl-player-art{width:56px;height:56px;font-size:27px}.ipl-timer{grid-column:1/-1;width:62px;height:62px;justify-self:end}.ipl-bid-box{grid-template-columns:1fr 1fr}.ipl-bid-box>div{grid-column:1/-1}.ipl-player-grid,.ipl-stage-side{grid-template-columns:1fr}}
 
 .ipl-refresh-members{justify-self:start;font-size:11px;min-height:34px;padding:6px 10px}
+
+/* Keep 39 official set choices compact on both desktop and mobile. */
+.ipl-config .ipl-set-grid{max-height:19rem;overflow:auto;align-content:start;padding:2px 6px 2px 2px;scrollbar-gutter:stable}.ipl-config .ipl-set-grid label{min-width:0}.ipl-config .ipl-set-grid label span{overflow-wrap:anywhere}
