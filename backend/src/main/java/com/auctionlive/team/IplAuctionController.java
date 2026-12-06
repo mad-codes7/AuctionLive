@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/rooms/{room}/ipl")
 public class IplAuctionController {
+ private static final int MAX_AUCTION_PLAYERS = 300; // Bounded, with room for the 282-player 2027 pool.
  private static final List<String> FRANCHISES=List.of("Chennai Super Kings","Mumbai Indians","Royal Challengers Bengaluru","Kolkata Knight Riders","Rajasthan Royals","Sunrisers Hyderabad","Delhi Capitals","Punjab Kings");
  private final JdbcTemplate db; private final PasswordEncoder encoder;
  public IplAuctionController(JdbcTemplate db,PasswordEncoder encoder){this.db=db;this.encoder=encoder;}
@@ -24,7 +25,7 @@ public class IplAuctionController {
  @PostMapping("/settings") @Transactional public void saveSettings(@PathVariable UUID room,Principal p,@Valid @RequestBody Settings s){ownerDraft(room,p);if(db.queryForObject("SELECT count(*) FROM auction_team WHERE room_id=?",Long.class,room)>0||db.queryForObject("SELECT count(*) FROM lot WHERE room_id=?",Long.class,room)>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Settings are locked after franchises or players are created");db.update("UPDATE auction_room SET default_team_purse=?,default_lot_duration_seconds=? WHERE id=?",s.teamPurse(),s.durationSeconds(),room);}
  record Manager(@NotNull UUID userId,@NotBlank @Size(max=80) String managerName,@NotBlank String franchise){}
  record PlayerSeed(@NotBlank @Size(max=160) String name,@NotBlank @Size(max=80) String nationality,@NotBlank @Size(max=60) String category,@NotBlank @Size(max=60) String setKey,boolean capped,@Min(1) @Max(1000000000) long basePrice,@Min(1) @Max(1000000000) long increment,@NotNull @Size(max=4000) String description,@NotNull @Size(max=2000) String stats,@Size(max=1000) String imageUrl){}
- record Launch(@Min(1000) @Max(1000000) long teamPurse,@Min(10) @Max(3600) int durationSeconds,@Size(min=1,max=8) List<@Valid Manager> assignments,@Size(min=1,max=250) List<@Valid PlayerSeed> players){}
+ record Launch(@Min(1000) @Max(1000000) long teamPurse,@Min(10) @Max(3600) int durationSeconds,@Size(min=1,max=8) List<@Valid Manager> assignments,@Size(min=1,max=MAX_AUCTION_PLAYERS) List<@Valid PlayerSeed> players){}
  private List<Map<String,Object>> createTeams(UUID room,List<Manager> managers,long purse){
   Set<UUID> users=new HashSet<>();Set<String> names=new HashSet<>();
   for(Manager m:managers){if(!FRANCHISES.contains(m.franchise())||!users.add(m.userId())||!names.add(m.franchise()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a unique manager and franchise for every human team");if(db.queryForObject("SELECT count(*) FROM room_member WHERE room_id=? AND user_id=? AND role IN ('OWNER','BIDDER')",Long.class,room,m.userId())==0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Every human manager must join the room as a bidder first");}
@@ -49,7 +50,7 @@ public class IplAuctionController {
   var teams=createTeams(room,input.assignments(),input.teamPurse());int count=createPlayers(room,input.players(),input.durationSeconds());
   return Map.of("teams",teams,"teamCount",8,"humanTeams",input.assignments().size(),"botTeams",8-input.assignments().size(),"playerCount",count);
  }
- record PlayerImport(@Size(min=1,max=250) List<@Valid PlayerSeed> players){}
+ record PlayerImport(@Size(min=1,max=MAX_AUCTION_PLAYERS) List<@Valid PlayerSeed> players){}
  @PostMapping("/players/import") @Transactional public Map<String,Object> importPlayers(@PathVariable UUID room,Principal p,@Valid @RequestBody PlayerImport input){
   ownerDraft(room,p);if(db.queryForObject("SELECT count(*) FROM auction_team WHERE room_id=?",Long.class,room)!=8)throw new ResponseStatusException(HttpStatus.CONFLICT,"Configure all eight franchises first");if(db.queryForObject("SELECT count(*) FROM lot WHERE room_id=?",Long.class,room)>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Player pool already exists");int duration=db.queryForObject("SELECT default_lot_duration_seconds FROM auction_room WHERE id=?",Integer.class,room);return Map.of("imported",createPlayers(room,input.players(),duration));
  }

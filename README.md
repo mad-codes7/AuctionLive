@@ -54,3 +54,7 @@ See [requirements tracker](docs/REQUIREMENTS_TRACKER.md) and [deployment guide](
 ## Scope
 
 No real money or payment processing. Local demo deployment is supported; public production deployment, complete multi-user browser acceptance, authorized admin acceptance and full-scale authenticated bidding performance are not yet verified.
+
+### IPL 2027 auction catalogue
+
+New IPL rooms default to all 282 players in the [official BCCI auction list](https://www.iplt20.com/news/article/tata-ipl-2027-player-auction-list-announced), in the published order across 39 sets. Reserve prices are in lakh rupees; bidding increments and the eight-team format are simulator rules. Hosts can start with any subset of sets. Existing rooms keep their previously saved players.
